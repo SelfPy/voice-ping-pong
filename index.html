@@ -1,0 +1,1043 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Voice Ping-Pong</title>
+<meta name="description" content="A small English speaking game for two friends, played with voice messages.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0F5965">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F5965'/%3E%3Cg fill='%23fff'%3E%3Crect x='11' y='25' width='6' height='14' rx='3'/%3E%3Crect x='21' y='17' width='6' height='30' rx='3'/%3E%3Crect x='31' y='24' width='6' height='16' rx='3'/%3E%3C/g%3E%3Ccircle cx='49' cy='21' r='8' fill='%23FF8A2A'/%3E%3C/svg%3E">
+<meta property="og:title" content="Voice Ping-Pong"><meta property="og:description" content="A small speaking game for two friends, played with voice messages."><meta property="og:type" content="website"><meta property="og:url" content="https://selfpy.github.io/voice-ping-pong/"><meta property="og:image" content="https://selfpy.github.io/voice-ping-pong/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&amp;display=swap">
+<style>
+/* Layout: a table-tennis rally. A small table on top shows whose turn it is (the ball);
+   below it one speech bubble: red, tail to my half = I speak; blue, tail to my friend's half = I listen. */
+:root {
+  --bg: #E6EFEE; --card: #FFFFFF; --sunk: #F1F6F5; --ink: #10282D; --soft: #4E6367; --line: #C6D6D4;
+  --table: #0F5965; --say: #C02B37; --say-ink: #FFFFFF; --say-tint: #FBE7E5; --hear: #145492; --hear-ink: #FFFFFF; --hear-tint: #E1ECF8;
+  --ball: #FF8A2A; --good: #14703F; --good-ink: #FFFFFF; --good-tint: #DBF1E3; --bad: #A02A20; --bad-tint: #FBE4E0;
+  --display: "Bricolage Grotesque", "Trebuchet MS", sans-serif; --text: "Atkinson Hyperlegible", Verdana, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0B1C20; --card: #142D33; --sunk: #0F2429; --ink: #EAF4F3; --soft: #A3B8BA; --line: #315056;
+    --table: #0D4C57; --say: #FF8088; --say-ink: #33060B; --say-tint: #3B1F25; --hear: #7DB9F5; --hear-ink: #05203A; --hear-tint: #143350;
+    --ball: #FF9D47; --good: #6FD69B; --good-ink: #04230F; --good-tint: #12392A; --bad: #FF9C8F; --bad-tint: #43211D;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0B1C20; --card: #142D33; --sunk: #0F2429; --ink: #EAF4F3; --soft: #A3B8BA; --line: #315056;
+  --table: #0D4C57; --say: #FF8088; --say-ink: #33060B; --say-tint: #3B1F25; --hear: #7DB9F5; --hear-ink: #05203A; --hear-tint: #143350;
+  --ball: #FF9D47; --good: #6FD69B; --good-ink: #04230F; --good-tint: #12392A; --bad: #FF9C8F; --bad-tint: #43211D;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.45 var(--text); padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); overflow-x: hidden; }
+[hidden] { display: none !important; }
+.wrap { max-width: 540px; margin-inline: auto; padding-block: 12px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 800; line-height: 1.08; letter-spacing: -.012em; margin: 0; text-wrap: balance; }
+h1 { font-size: 40px; } h2 { font-size: 29px; } h3 { font-size: 19px; }
+p { margin: 0; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--hear); }
+:focus-visible { outline: 3px solid var(--ball); outline-offset: 2px; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 9px; font: 800 19px/1 var(--display); letter-spacing: -.01em; }
+.brand svg { width: 30px; height: 22px; }
+.score { font: 700 15px/1 var(--text); color: var(--soft); display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+.score b { font: 800 24px/1 var(--display); color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.table { position: relative; background: var(--table); color: #fff; border-radius: 8px; height: 104px; box-shadow: inset 0 0 0 5px var(--table), inset 0 0 0 7px rgba(255, 255, 255, .9); }
+.table::before { content: ""; position: absolute; left: 50%; top: -5px; bottom: -5px; width: 9px; margin-left: -4.5px; border-radius: 2px; background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .95) 0 1.5px, transparent 1.5px 5px), repeating-linear-gradient(90deg, rgba(255, 255, 255, .95) 0 1.5px, rgba(12, 60, 68, .8) 1.5px 3.75px); }
+.half { position: absolute; top: 0; bottom: 0; width: 50%; padding: 17px 20px 16px; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+.half.fr { right: 0; text-align: right; }
+.half b { font: 800 19px/1.1 var(--display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.half span { font-size: 14px; line-height: 1.25; color: rgba(255, 255, 255, .86); }
+.half span i { font-style: normal; font-weight: 700; color: #fff; }
+.ball { position: absolute; top: 30px; left: 41%; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #FFD2A3, #FF8A2A 52%, #D9640A); box-shadow: 0 7px 6px -3px rgba(0, 0, 0, .4); transition: left .6s cubic-bezier(.45, .1, .5, 1); }
+.ball.far { left: 59%; } .ball.mid { left: 50%; top: 30px; }
+.ball.fly { animation: hop .6s ease-in-out; }
+@keyframes hop { 45% { transform: translateY(-30px) scale(1.3); } }
+.call { font: 700 18px/1.3 var(--text); text-wrap: balance; min-height: 1.3em; }
+
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: -2px; }
+.tab { border: 0; border-radius: 12px; min-height: 50px; padding: 10px 12px; background: var(--card); color: var(--soft); font: 800 18px/1.1 var(--display); display: flex; align-items: center; justify-content: center; gap: 8px; }
+.tab svg { width: 20px; height: 20px; flex: none; }
+.tab.say[aria-selected="true"] { background: var(--say); color: var(--say-ink); }
+.tab.hear[aria-selected="true"] { background: var(--hear); color: var(--hear-ink); }
+.bubble { position: relative; background: var(--card); border-radius: 20px; padding: 20px 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 15px; }
+.bubble::before { content: ""; position: absolute; top: -11px; width: 26px; height: 12px; background: var(--card); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.bubble.say::before { left: calc(25% - 15px); } .bubble.hear::before { right: calc(25% - 15px); }
+.kick { font-weight: 700; font-size: 15px; color: var(--say); }
+.hear .kick { color: var(--hear); }
+.head { display: grid; gap: 6px; }
+.head p:last-child { color: var(--soft); }
+
+.cover { width: 100%; border: 0; border-radius: 14px; min-height: 210px; padding: 20px; display: grid; place-content: center; gap: 6px; text-align: center; color: var(--say-ink); background: radial-gradient(circle at 6px 6px, color-mix(in srgb, var(--say-ink) 26%, transparent) 2.2px, transparent 2.8px) 0 0 / 15px 15px, var(--say); }
+.cover b { font: 800 26px/1.1 var(--display); background: var(--say); padding: 4px 12px; border-radius: 8px; }
+.cover span { background: var(--say); padding: 2px 12px; border-radius: 8px; justify-self: center; }
+.secret { border-radius: 14px; background: var(--say-tint); padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.turn { animation: turn .42s cubic-bezier(.2, .8, .3, 1); }
+@keyframes turn { from { transform: perspective(900px) rotateY(78deg); } }
+.secret svg { display: block; width: 100%; height: auto; border-radius: 10px; }
+.secret .face { max-width: 230px; margin-inline: auto; width: 100%; }
+.lab { font-weight: 700; font-size: 15px; color: var(--say); }
+.word { font: 800 38px/1.02 var(--display); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.quote { font: 700 23px/1.25 var(--display); }
+.ban { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.ban li { padding: 5px 12px; border-radius: 7px; background: var(--card); font-weight: 700; text-decoration: line-through; text-decoration-color: var(--say); text-decoration-thickness: 2.5px; }
+.ban li.hit { background: var(--say); color: var(--say-ink); animation: shake .4s; }
+.trio { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.trio li { background: var(--card); border-radius: 9px; padding: 10px 12px; display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: baseline; }
+.trio li b:first-child { font: 800 20px/1 var(--display); color: var(--say); }
+.trio .flag { background: var(--say); color: var(--say-ink); border-radius: 6px; padding: 2px 9px; font-weight: 700; font-size: 14.5px; }
+.facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; }
+.facts dt { color: var(--soft); } .facts dd { margin: 0; font-weight: 700; }
+.twist { font-size: 16px; } .twist b { color: var(--say); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1.5px solid var(--line); border-radius: 999px; padding: 7px 13px; background: transparent; font-size: 15.5px; line-height: 1.25; text-align: left; min-height: 38px; }
+.chip.on { background: var(--good-tint); border-color: var(--good); }
+.chip[aria-pressed="true"] { background: var(--hear-tint); border-color: var(--hear); }
+.part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
+.part > h3 { font-size: 17px; }
+.note { font-size: 15.5px; color: var(--soft); }
+
+.coach { background: var(--sunk); border-radius: 14px; padding: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; }
+.wave { display: flex; align-items: center; gap: 3px; height: 40px; }
+.wave i { flex: 1; border-radius: 2px; background: var(--line); height: calc(var(--h) * 1%); transition: height .18s; }
+.wave i.on { background: var(--say); }
+.clock { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.clock b { font: 800 24px/1 var(--display); }
+.minis { display: grid; gap: 7px; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); }
+.mini { border-radius: 8px; overflow: hidden; transition: opacity .35s, transform .35s; outline: 2.5px solid transparent; }
+.mini svg { display: block; width: 100%; height: auto; }
+.mini.out { opacity: .16; transform: scale(.92); }
+.mini.found { outline-color: var(--good); }
+.said { font-size: 15.5px; color: var(--soft); overflow-wrap: anywhere; max-height: 5.8em; overflow: auto; }
+textarea, input[type="text"], input[type="tel"] { width: 100%; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); padding: 11px 12px; min-height: 48px; }
+textarea { resize: vertical; min-height: 76px; }
+label { display: grid; gap: 6px; font-weight: 700; } label small { font-weight: 400; font-size: 15px; color: var(--soft); }
+
+.btn { border: 0; border-radius: 12px; min-height: 52px; padding: 12px 18px; font: 800 18px/1.15 var(--display); display: inline-flex; align-items: center; justify-content: center; gap: 9px; text-decoration: none; text-align: center; background: var(--ink); color: var(--card); }
+.btn.wide { width: 100%; }
+.btn.red { background: var(--say); color: var(--say-ink); } .btn.blue { background: var(--hear); color: var(--hear-ink); } .btn.green { background: var(--good); color: var(--good-ink); }
+.btn.line { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
+.btn.small { min-height: 42px; padding: 8px 14px; font-size: 16px; }
+.btn svg { width: 21px; height: 21px; flex: none; }
+.btn:disabled { opacity: .45; cursor: default; }
+.link { border: 0; background: none; padding: 8px 0; min-height: 40px; text-decoration: underline; text-underline-offset: 3px; color: var(--soft); text-align: left; }
+
+.opts { display: grid; gap: 9px; grid-template-columns: repeat(var(--k, 2), minmax(0, 1fr)); }
+.opt { position: relative; border: 2.5px solid var(--line); border-radius: 12px; background: var(--card); min-height: 54px; padding: 9px 8px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.opt.pic { padding: 0; overflow: hidden; } .opt.pic svg { display: block; width: 100%; height: auto; }
+.opt.pic span { position: absolute; left: 0; bottom: 0; background: var(--ink); color: var(--card); border-top-right-radius: 7px; padding: 0 8px; font: 800 14.5px/1.35 var(--display); }
+.opt.long { text-align: left; padding: 12px 14px; }
+.opts[style*="--k:3"] .opt:not(.pic) { font-size: 15px; padding-inline: 4px; }
+.opt[aria-pressed="true"] { border-color: var(--hear); background: var(--hear-tint); }
+.opt.no { opacity: .38; } .opt.yes { border-color: var(--good); background: var(--good-tint); opacity: 1; box-shadow: 0 0 0 2px var(--good); }
+.opt:disabled { cursor: default; color: inherit; }
+.bubble.shake { animation: shake .4s; }
+@keyframes shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.town { display: block; width: 100%; height: auto; touch-action: manipulation; }
+.blk[role="button"] { cursor: pointer; } .blk:focus-visible { outline: none; } .blk:focus-visible rect { stroke: #FF8A2A; stroke-width: 5; }
+.blk.no { opacity: .3; } .blk.yes rect { stroke: #14703F; stroke-width: 6; } .startlabel { fill: var(--ink); }
+.way { stroke-dasharray: 1; animation: walk 1.5s ease-in-out; } @keyframes walk { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.quiz { display: grid; gap: 14px; } .quiz fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 7px; min-width: 0; } .quiz legend { font-weight: 700; padding: 0; margin-bottom: 6px; }
+.stars { display: flex; justify-content: space-between; max-width: 320px; } .star { border: 0; background: none; padding: 4px; min-width: 52px; min-height: 52px; color: var(--line); } .star svg { width: 44px; height: 44px; display: block; } .star.on { color: var(--ball); }
+
+.result { border-radius: 14px; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; background: var(--good-tint); }
+.result.miss { background: var(--bad-tint); }
+.result h3 { font-size: 25px; } .result .pts { font-weight: 700; }
+.model { display: grid; gap: 8px; border-top: 1.5px solid var(--line); padding-top: 11px; }
+.panel { background: var(--card); border-radius: 16px; padding: 16px 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; }
+.banner { background: var(--ink); color: var(--bg); border-radius: 14px; padding: 14px 16px; display: grid; gap: 9px; animation: drop .4s cubic-bezier(.2, .9, .3, 1.2); } .banner b { font: 800 20px/1.15 var(--display); }
+@keyframes drop { from { transform: translateY(-24px); opacity: 0; } }
+.row { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; } .row > .btn { flex: 1 1 auto; }
+details.panel { display: block; } details.panel > summary { font: 800 18px/1.3 var(--display); cursor: pointer; } details.panel > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 13px; }
+.log { list-style: none; margin: 0; padding: 0; display: grid; } .log li { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); } .log li:first-child { border-top: 0; }
+.log b { font: 800 18px/1 var(--display); font-variant-numeric: tabular-nums; } .log button { border: 0; background: none; padding: 4px 0; text-align: left; text-decoration: underline; text-underline-offset: 3px; } .log small { color: var(--soft); font-size: 14.5px; text-align: right; }
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; } .steps li { display: grid; grid-template-columns: 38px 1fr; gap: 12px; align-items: start; } .steps li > b { width: 38px; height: 38px; border-radius: 50%; display: grid; place-content: center; font: 800 19px/1 var(--display); color: #fff; background: var(--table); }
+.hero { display: grid; gap: 10px; padding-block: 6px 4px; } .hero p { font-size: 18.5px; color: var(--soft); }
+canvas.balls { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 20; }
+@media (max-width: 359px) { h2 { font-size: 25px; } .word { font-size: 32px; } .tab { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<noscript>This game needs JavaScript.</noscript>
+<script>
+/* Voice Ping-Pong: the content of the ten games. Plain data, no logic. */
+window.VPP_DATA = {
+  feelings: {
+    1: ['excited', 'angry', 'bored', 'nervous', 'sad', 'proud', 'surprised', 'tired', 'scared', 'disappointed', 'embarrassed', 'impatient'],
+    2: ['jealous', 'suspicious', 'relieved', 'confused', 'annoyed', 'guilty', 'grateful', 'hopeful'],
+    3: ['sarcastic', 'homesick', 'overconfident', 'amused', 'offended', 'desperate']
+  },
+  lines: [
+    'The bus leaves in five minutes.', 'There is a letter for you on the table.', 'My neighbour has bought a new car.',
+    'We are having soup again tonight.', 'The meeting is at nine tomorrow.', 'Somebody left the window open.',
+    'They have changed the menu.', 'My phone rang twice last night.', 'The lift is working again.',
+    'Your cousin is coming to stay.', 'It has started to snow.', 'I found your keys.', 'The shop closes at six.',
+    'She has already read the message.', 'There is only one piece of cake left.', 'The teacher wants to see us.',
+    'We have a new boss.', 'I have washed your white shirt.', 'The children are very quiet today.',
+    'He said he would call me back.', 'The results are out.', 'I met your old classmate at the market.',
+    'They have painted the door green.', 'Our flight has a new departure time.', 'The doctor says I can go home.',
+    'The printer is out of paper.', 'You have got the same coat as me.', 'The plumber is here.',
+    'It is my turn to cook.', 'Someone has parked in front of the house.'
+  ],
+  lieTopics: [
+    'something you ate this week', 'a place you have visited', 'something you are afraid of', 'a skill nobody knows you have',
+    'something you once lost', 'a job you wanted as a child', 'a famous person you have seen', 'something strange in your kitchen',
+    'the last film you watched', 'a present you did not like', 'an animal in your life', 'something you did at school',
+    'a day you were very late', 'your worst journey', 'something you bought and never used', 'a food you cannot stand',
+    'something funny at work', 'a dream you remember', 'a nickname you have had', 'a time you got lost',
+    'something you collect', 'the best meal of your life', 'a sport you have tried', 'something you broke',
+    'a neighbour you will never forget', 'a language mistake you made', 'a secret from your childhood', 'a wedding you went to',
+    'a photo on your phone', 'a moment when you were very lucky'
+  ],
+  taboo: [
+    { name: 'in the kitchen', words: {
+      kettle: ['water', 'tea', 'boil', 'hot'], toaster: ['bread', 'breakfast', 'hot', 'slice'], fridge: ['cold', 'food', 'door', 'ice'],
+      sponge: ['wash', 'dishes', 'water', 'clean'], apron: ['cook', 'wear', 'clothes', 'dirty'], recipe: ['cook', 'ingredients', 'food', 'book'],
+      spoon: ['eat', 'soup', 'fork', 'metal'], lid: ['pot', 'cover', 'close', 'jar'], oven: ['bake', 'hot', 'cake', 'cook'] } },
+    { name: 'in a handbag', words: {
+      wallet: ['money', 'card', 'pocket', 'cash'], charger: ['phone', 'battery', 'cable', 'electricity'], passport: ['travel', 'country', 'photo', 'airport'],
+      tissue: ['nose', 'paper', 'cry', 'cold'], 'hand cream': ['skin', 'dry', 'soft', 'winter'], umbrella: ['rain', 'wet', 'open', 'weather'],
+      sunglasses: ['eyes', 'sun', 'dark', 'summer'], notebook: ['write', 'paper', 'pen', 'pages'], keys: ['door', 'lock', 'open', 'metal'] } },
+    { name: 'jobs', words: {
+      plumber: ['water', 'pipe', 'leak', 'bathroom'], pilot: ['plane', 'fly', 'airport', 'sky'], translator: ['language', 'words', 'speak', 'text'],
+      dentist: ['teeth', 'pain', 'doctor', 'mouth'], firefighter: ['fire', 'water', 'truck', 'burn'], librarian: ['books', 'quiet', 'read', 'borrow'],
+      tailor: ['clothes', 'sew', 'needle', 'suit'], judge: ['court', 'law', 'guilty', 'lawyer'], gardener: ['plants', 'flowers', 'grow', 'garden'] } },
+    { name: 'nature', words: {
+      earthquake: ['shake', 'ground', 'building', 'disaster'], rainbow: ['colours', 'rain', 'sun', 'sky'], island: ['sea', 'water', 'land', 'boat'],
+      desert: ['sand', 'hot', 'dry', 'camel'], waterfall: ['river', 'water', 'high', 'down'], fog: ['see', 'white', 'cloud', 'drive'],
+      volcano: ['hot', 'mountain', 'lava', 'explode'], thunder: ['storm', 'lightning', 'loud', 'rain'], sunset: ['evening', 'sky', 'red', 'night'] } },
+    { name: 'travel', words: {
+      luggage: ['suitcase', 'bag', 'carry', 'airport'], delay: ['late', 'wait', 'train', 'time'], souvenir: ['buy', 'remember', 'gift', 'shop'],
+      reception: ['hotel', 'desk', 'key', 'guest'], map: ['city', 'find', 'way', 'paper'], platform: ['train', 'station', 'wait', 'stand'],
+      'seat belt': ['car', 'safe', 'wear', 'plane'], tent: ['camp', 'sleep', 'outside', 'night'], queue: ['wait', 'line', 'people', 'long'] } },
+    { name: 'between people', words: {
+      gossip: ['talk', 'people', 'secret', 'behind'], promise: ['say', 'keep', 'word', 'break'], patience: ['wait', 'calm', 'time', 'angry'],
+      courage: ['brave', 'afraid', 'danger', 'hero'], jealousy: ['want', 'other', 'angry', 'love'], nostalgia: ['past', 'remember', 'old', 'childhood'],
+      trust: ['believe', 'friend', 'honest', 'secret'], embarrassment: ['red', 'face', 'shy', 'mistake'], curiosity: ['know', 'question', 'cat', 'ask'] } },
+    { name: 'work and study', words: {
+      deadline: ['date', 'finish', 'late', 'time'], meeting: ['people', 'talk', 'room', 'office'], salary: ['money', 'month', 'job', 'pay'],
+      boss: ['work', 'company', 'manager', 'office'], homework: ['school', 'teacher', 'student', 'evening'], exam: ['test', 'questions', 'study', 'pass'],
+      'coffee break': ['drink', 'rest', 'stop', 'minutes'], holiday: ['free', 'summer', 'travel', 'work'], mistake: ['wrong', 'error', 'correct', 'right'] } },
+    { name: 'modern life', words: {
+      password: ['secret', 'computer', 'letters', 'account'], screenshot: ['phone', 'picture', 'photo', 'save'], subscription: ['pay', 'month', 'cancel', 'service'],
+      'traffic jam': ['cars', 'road', 'wait', 'slow'], recycling: ['plastic', 'paper', 'bin', 'again'], delivery: ['parcel', 'door', 'order', 'bring'],
+      diet: ['eat', 'weight', 'healthy', 'food'], neighbour: ['live', 'next', 'door', 'house'], habit: ['every', 'always', 'do', 'bad'] } }
+  ],
+  hideWords: [
+    'penguin', 'ladder', 'soup', 'moustache', 'helicopter', 'onion', 'trumpet', 'carpet', 'cactus', 'button', 'giraffe', 'submarine',
+    'pyjamas', 'lemon', 'statue', 'bucket', 'parrot', 'violin', 'ceiling', 'sandwich', 'tortoise', 'candle', 'pumpkin', 'sock',
+    'volcano', 'hammer', 'butterfly', 'toothbrush', 'castle', 'noodle', 'whistle', 'goat', 'mirror', 'parachute', 'pickle', 'snowman',
+    'typewriter', 'blanket', 'crocodile', 'cucumber', 'lighthouse', 'octopus', 'feather', 'broom', 'robot', 'peanut', 'microwave', 'kangaroo',
+    'treasure', 'bathtub', 'garlic', 'astronaut', 'pillow', 'trophy', 'skateboard', 'walnut', 'compass', 'puddle', 'keyboard', 'magnet',
+    'rooster', 'slippers', 'telescope', 'jellyfish', 'teapot', 'camel', 'zebra', 'tractor', 'balloon', 'envelope', 'dragon', 'shovel'
+  ],
+  hideTopics: [
+    'your last weekend', 'a visit to the doctor', 'your morning today', 'a phone call you had', 'a trip to the market', 'your first day at work',
+    'a wedding', 'a problem with a neighbour', 'a bus journey', 'how you cook your favourite dish', 'a day without your phone', 'cleaning your home',
+    'a visit to a museum', 'an exam day', 'a rainy day', 'a surprise visitor', 'buying new shoes', 'a power cut', 'a family dinner', 'a job interview'
+  ],
+  scenes: [
+    { t: 'The noisy hotel room',
+      a: ['You are a hotel guest. Your room is next to the lift and you did not sleep.', ['get a free breakfast', 'move to a room with a sea view', 'leave a day early without paying for it', 'find out if a famous person is staying here']],
+      b: ['You work at the hotel reception. The hotel is full tonight.', ['make the guest stay in the same room', 'sell a boat trip', 'get a five-star review', 'find out when the guest will leave']] },
+    { t: 'The scratch on the car',
+      a: ['You borrowed your friend’s car. Now there is a small scratch on the door.', ['borrow the car again next weekend', 'make your friend believe the scratch is old', 'find out what a repair costs', 'get money back for the petrol']],
+      b: ['It is your car. Your friend has just brought it back.', ['get your friend to wash the car', 'find out where your friend really went', 'sell the car to your friend', 'never lend the car again, but stay polite']] },
+    { t: 'The new neighbour',
+      a: ['You moved in yesterday. You ring the bell next door.', ['get the wifi password', 'find out who plays the piano at night', 'borrow a ladder for a week', 'be invited to dinner']],
+      b: ['Somebody new is at your door. You are in the middle of cooking.', ['find out how much rent they pay', 'ask them to be quiet after ten', 'find someone to water your plants in August', 'finish the talk in one minute']] },
+    { t: 'The lost suitcase',
+      a: ['Your suitcase did not arrive. You are at the airport desk.', ['get money for new clothes today', 'have the suitcase brought to your hotel tonight', 'speak to the manager', 'hide that the suitcase is full of cheese']],
+      b: ['You work at the lost luggage desk. It is your first day.', ['make the passenger fill in the long form', 'hide that you cannot use the computer', 'make the passenger come back tomorrow', 'find out what is inside the suitcase']] },
+    { t: 'Leaving the gym',
+      a: ['You want to end your gym membership. You went twice this year.', ['leave without paying the last month', 'get one more month for free', 'change to the swimming course', 'avoid saying why you never came']],
+      b: ['You work at the gym. Too many people are leaving this week.', ['sell a two-year contract', 'find out if another gym is cheaper', 'make them bring a friend', 'get them to try one class today']] },
+    { t: 'The wrong name on the cake',
+      a: ['You ordered a birthday cake. The name on it is wrong.', ['get the cake for free', 'get a new cake within an hour', 'find out who has your cake', 'order a bigger one for next week']],
+      b: ['You are the baker. You have made forty cakes today.', ['sell the cake with the wrong name', 'make the customer change the name at home', 'find out who wrote the order', 'close the shop on time']] },
+    { t: 'The Monday shift',
+      a: ['You want to swap your Monday shift with a colleague.', ['get the whole week free', 'hide the real reason', 'find out who else said no', 'make your colleague feel important']],
+      b: ['Your colleague wants something from you. You have plans for Monday, too.', ['get two free Fridays back', 'find out the real reason', 'say no without using the word no', 'get help with your report']] },
+    { t: 'The flat with the old heating',
+      a: ['You are looking at a flat. You like it a lot.', ['pay less rent', 'find out why the last person left', 'move in this weekend', 'keep your three cats a secret']],
+      b: ['You are showing the flat. The heating is rather old.', ['hide the problem with the heating', 'find out if they have pets', 'get an answer today', 'get six months’ rent at once']] },
+    { t: 'The phone in the soup',
+      a: ['Your new phone fell into the soup. You are in the shop.', ['get a new phone for free', 'save your photos', 'hide how it happened', 'change to a cheaper contract']],
+      b: ['You work in the phone shop. This is the third wet phone today.', ['find out what really happened', 'sell an insurance', 'sell a waterproof phone', 'send the customer to another shop']] },
+    { t: 'The surprise party',
+      a: ['You are planning a surprise party for your friend, who is on the phone now.', ['keep your friend away from home until eight', 'find out your friend’s favourite cake', 'make your friend dress nicely', 'find out which present to buy']],
+      b: ['Your birthday is tomorrow and nobody has said a word.', ['find out if there is a party', 'make your friend say happy birthday', 'get a lift into town', 'hide that you know everything']] },
+    { t: 'The talking taxi',
+      a: ['You drive a taxi and you love to talk.', ['be paid in cash', 'stop at your cousin’s restaurant', 'practise your English', 'find out where the passenger comes from']],
+      b: ['You are the passenger. Your train leaves in ten minutes.', ['make the driver go faster', 'pay less', 'charge your phone', 'stop the driver talking']] },
+    { t: 'Three years late',
+      a: ['You are bringing back a library book. It is three years late.', ['pay nothing', 'borrow another book', 'hide that a page is missing', 'get a job at the library']],
+      b: ['You are the librarian. You have waited three years for this book.', ['get the full fine', 'get a book as a present for the library', 'find out why it took so long', 'find a helper for the book fair']] },
+    { t: 'Smoke in the studio',
+      a: ['You present a live cooking show. Your guest’s dish is burning.', ['hide the smoke from the audience', 'get a funny story out of the guest', 'finish two minutes early', 'learn the secret ingredient']],
+      b: ['You are the famous cook on the show. Something smells strange.', ['talk about your new book', 'say it is the oven’s fault', 'leave the kitchen quickly', 'make the presenter taste it']] },
+    { t: 'The borrowed dress',
+      a: ['You borrowed a dress for a wedding. You washed it, and now it is much smaller.', ['keep the dress', 'find out what it cost', 'say the shop is to blame', 'buy a new one before anybody notices']],
+      b: ['Your friend borrowed your favourite dress. You need it on Saturday.', ['get it back today', 'find out how the wedding was', 'borrow something in return', 'find out if something is wrong']] }
+  ],
+  notes: [
+    { from: 'the dentist', about: 'the appointment has moved',
+      s: [['New day', 'Which day is the new appointment?', ['Tuesday', 'Thursday', 'Saturday']], ['Time', 'What time is it?', ['3:15', '3:50', '5:30']], ['Floor', 'Which floor is it on now?', ['first floor', 'third floor', 'fourth floor']], ['Bring', 'What should you bring?', ['an old X-ray', 'the blue card', 'your passport']]],
+      m: v => `Hello, this is the dentist. Your appointment has moved to ${v[0]} at ${v[1]}. We are on the ${v[2]} now. Please bring ${v[3]}.` },
+    { from: 'a friend', about: 'the picnic on Sunday',
+      s: [['Meeting point', 'Where do you meet?', ['at the old bridge', 'at the cold drinks shop', 'at the bus station']], ['Time', 'When do you meet?', ['11:15', '11:50', '10:45']], ['Bring', 'What do you have to bring?', ['a big salad', 'plates and forks', 'something sweet']], ['Bus number', 'Which bus goes there?', ['13', '30', '33']]],
+      m: v => `Hi, it’s me. About the picnic: we meet ${v[0]} at ${v[1]}. Could you bring ${v[2]}? And take bus number ${v[3]}.` },
+    { from: 'the agent', about: 'a flat you can see tomorrow',
+      s: [['Street', 'What is the street called?', ['Green Street', 'Queen Street', 'Grain Street']], ['House number', 'What is the house number?', ['14', '40', '44']], ['Rent', 'How much is the rent?', ['617 a month', '670 a month', '760 a month']], ['Key', 'Who has the key?', ['the man in the bakery', 'the woman upstairs', 'the student next door']]],
+      m: v => `Good morning. You can see the flat tomorrow. It’s in ${v[0]}, number ${v[1]}. The rent is ${v[2]}. The key is with ${v[3]}.` },
+    { from: 'the railway', about: 'your train tonight has changed',
+      s: [['Leaves at', 'When does it leave now?', ['18:13', '18:30', '19:30']], ['Platform', 'Which platform?', ['5', '9', '15']], ['Change in', 'Where do you have to change trains?', ['Hillford', 'Millford', 'Milton']], ['Seat', 'Which seat do you have?', ['16 by the window', '60 by the window', '16 on the aisle']]],
+      m: v => `This is a message about your train tonight. It now leaves at ${v[0]} from platform ${v[1]}. Please change in ${v[2]}. Your seat is number ${v[3]}.` },
+    { from: 'the postman', about: 'a parcel for you',
+      s: [['It is with', 'Who has the parcel?', ['the neighbour on the second floor', 'the neighbour on the seventh floor', 'the shop on the corner']], ['Pick it up before', 'When do you have to pick it up?', ['Wednesday evening', 'Friday evening', 'Sunday evening']], ['Code', 'What is the code?', ['4 7 1 9', '4 1 7 9', '4 7 9 1']], ['Careful', 'Why should you be careful?', ['it is heavy', 'it is wet', 'it is moving']]],
+      m: v => `Hello, I have a parcel for you. I left it with ${v[0]}. Please pick it up before ${v[1]}. The code is ${v[2]}. And be careful: ${v[3]}!` },
+    { from: 'your cousin', about: 'a surprise party',
+      s: [['Day', 'Which day is the party?', ['this Friday', 'next Friday', 'this Sunday']], ['House number', 'Which house is it?', ['number 8', 'number 18', 'number 80']], ['Present', 'What are we giving?', ['a red bicycle', 'a cooking course', 'a trip to the sea']], ['Do not tell', 'Who must not know?', ['Aunt Rose', 'Uncle Ross', 'the twins']]],
+      m: v => `Listen, the surprise party is ${v[0]}, at ${v[1]}. We are giving ${v[2]}. And please don’t say anything to ${v[3]}!` },
+    { from: 'your aunt', about: 'her secret cake',
+      s: [['Eggs', 'How many eggs?', ['three', 'four', 'five']], ['In the oven', 'How long does it bake?', ['15 minutes', '50 minutes', '55 minutes']], ['Heat', 'How hot is the oven?', ['160 degrees', '170 degrees', '180 degrees']], ['Secret', 'What is the secret ingredient?', ['orange peel', 'cold coffee', 'a little salt']]],
+      m: v => `So, my famous cake. You need ${v[0]} eggs. It bakes for ${v[1]} at ${v[2]}. And the secret ingredient is ${v[3]}. Don’t tell anyone.` },
+    { from: 'a neighbour', about: 'a cat that ran away',
+      s: [['Name', 'What is the cat called?', ['Mimi', 'Momo', 'Milo']], ['Looks', 'What does it look like?', ['grey with white feet', 'white with grey ears', 'black with a white tail']], ['Last seen', 'Where was it last seen?', ['behind the school', 'on the roof of the bank', 'in front of the bakery']], ['It loves', 'What does it love?', ['cheese', 'music', 'cardboard boxes']]],
+      m: v => `Hello, it’s your neighbour. My cat has run away. It’s called ${v[0]} and it is ${v[1]}. Somebody saw it ${v[2]}. It loves ${v[3]}, so that may help.` },
+    { from: 'the language school', about: 'your new course',
+      s: [['Room', 'Which room is it?', ['room 12', 'room 20', 'room 22']], ['Starts on', 'When does it start?', ['the 3rd of March', 'the 13th of March', 'the 30th of March']], ['Price', 'What does it cost?', ['90 for the whole course', '19 a week', '190 for the whole course']], ['Teacher', 'Who is the teacher?', ['Mr Brown', 'Mrs Bowen', 'Mr Brawn']]],
+      m: v => `Hello from the language school. Your course is in ${v[0]} and starts on ${v[1]}. It costs ${v[2]}. Your teacher is ${v[3]}.` },
+    { from: 'a small hotel', about: 'how to get in at night',
+      s: [['Door code', 'What is the door code?', ['2 5 8 0', '2 8 5 0', '2 5 0 8']], ['Your room', 'Which room is yours?', ['the one above the kitchen', 'the one next to the garden', 'the one under the roof']], ['Breakfast', 'When is breakfast?', ['from 6:30', 'from 7:30', 'from 8:30']], ['Please', 'What should you not do?', ['use the lift after ten', 'feed the dog', 'open the green window']]],
+      m: v => `Welcome! We are asleep when you arrive. The door code is ${v[0]}. Your room is ${v[1]}. Breakfast is ${v[2]}. And please don’t ${v[3]}. Good night!` }
+  ],
+  products: [
+    'an umbrella with holes', 'a silent alarm clock', 'a pillow made of stone', 'a teapot made of chocolate', 'glasses without glass',
+    'a map of your own kitchen', 'a spoon that is two metres long', 'a book with empty pages', 'socks for table legs', 'a phone that only calls your mother',
+    'a jar of mountain air', 'a mirror that shows yesterday', 'a hat for your coffee cup', 'a chair with three legs', 'a candle that smells of nothing',
+    'a remote control for nothing', 'shoes for walking backwards', 'a box that nobody can open', 'soup in a spray bottle', 'a calendar with only Mondays',
+    'a carpet that flies ten centimetres high', 'a key that fits no door', 'a bicycle for people who hate cycling', 'a clock that is always five minutes late'
+  ],
+  buyers: [
+    'You hate spending money.', 'You already have two of these.', 'You are in a great hurry.', 'You love strange things, but your home is full.',
+    'You are looking for a present for your boss.', 'You do not trust sellers.', 'You only buy things that are blue.', 'You want to impress your neighbours.'
+  ],
+  meetPlaces: ['at the airport', 'in a lift', 'at the market', 'on a train', 'at a wedding', 'in the library', 'at a bus stop', 'in a bookshop', 'in a queue', 'at the dentist'],
+  places: [
+    ['bakery', '🥐'], ['bank', '🏦'], ['school', '🏫'], ['hospital', '🏥'], ['park', '🌳'], ['library', '📚'], ['cinema', '🎬'], ['pharmacy', '💊'],
+    ['post office', '📮'], ['museum', '🏛️'], ['market', '🍎'], ['station', '🚉'], ['hotel', '🛎️'], ['café', '☕'], ['gym', '🏋️'], ['mosque', '🕌'],
+    ['theatre', '🎭'], ['zoo', '🦒'], ['florist', '💐'], ['bookshop', '📖'], ['barber', '💈'], ['pet shop', '🐠'], ['toy shop', '🧸'], ['garage', '🔧']
+  ],
+  twists: [
+    'Start with the end of the story.', 'Use the word “unfortunately” twice.', 'Make one sound effect.', 'Whisper one sentence.',
+    'Ask your friend one question.', 'Say one sentence very, very slowly.', 'Talk like a news reader for ten seconds.', 'Do not use the word “very”.',
+    'Use “although” once.', 'Say “to be honest” once.', 'Pretend that somebody walks into the room.', 'Say “you won’t believe this, but” once.',
+    'Finish with a question.', 'Say one thing twice in different words.', 'Use “by the way” once.', 'Laugh once, for a good reason.',
+    'Say one sentence as if you were on the phone with a bank.', 'Use “even though” once.', 'Say “as far as I know” once.', 'Take a long pause at the best moment.'
+  ],
+  phrases: {
+    room: [['On the left there is …', 'right next to', 'It is hanging on the wall.', 'under the table'], ['The first thing you notice is …', 'What stands out is …', 'If you look closely, …', 'in the background']],
+    feel: [['You won’t believe what happened.', 'What should I do now?', 'It is not the first time.', 'Let me tell you something.'], ['I could hardly believe my ears.', 'As if that wasn’t enough, …', 'What am I supposed to do now?', 'It was bound to happen.']],
+    lie: [['When I was little, …', 'I swear this is true.', 'It was a few years ago.', 'Nobody believes me, but …'], ['Believe it or not, …', 'To cut a long story short, …', 'Funnily enough, …', 'I still have no idea why.']],
+    map: [['Go straight on for two blocks.', 'Take the first left.', 'Turn right at the corner.', 'It is on your left.'], ['Keep going until you see …', 'You will pass the … on your right.', 'It is just across from …', 'If you see the …, you have gone too far.']],
+    taboo: [['It is something you use when …', 'It is a kind of …', 'You usually find it in …', 'It is the opposite of …'], ['It has something to do with …', 'You would miss it if …', 'People often complain about it.', 'Think of somebody who …']],
+    face: [['This person has got …', 'They were wearing …', 'They looked a bit …', 'about my age'], ['The most striking thing was …', 'They reminded me of …', 'I would guess that …', 'They came across as …']],
+    goal: [['Would it be possible to …?', 'I am afraid that is not possible.', 'What if we …?', 'Is there any chance that …?'], ['I was wondering if you could …', 'I see your point, but …', 'Between you and me, …', 'Let’s meet in the middle.']],
+    hide: [['And guess what I saw.', 'The strange thing was …', 'In the end, …', 'That reminds me of …'], ['Out of nowhere, …', 'Before I knew it, …', 'At that very moment, …', 'You can imagine my face.']],
+    note: [['I am calling about …', 'Please don’t forget to …', 'Let me repeat that.', 'See you then.'], ['Just to let you know, …', 'Make sure you …', 'If you can’t make it, …', 'I hope that works for you.']],
+    sell: [['Have you ever wished for …?', 'You will love it.', 'Only today, …', 'It costs less than …'], ['What makes it special is …', 'You will wonder how you lived without it.', 'Don’t just take my word for it.', 'It pays for itself.']]
+  }
+};
+
+/* Voice Ping-Pong: pictures drawn from facts (rooms, faces, town maps), and one way to say them. */
+window.VPP_ART = (() => {
+  'use strict';
+
+  /* ---------- rooms ---------- */
+  const ROOM = {
+    win: { sun: 'It is a sunny day outside.', moon: 'It is night, and you can see the moon through the window.', rain: 'It is raining outside.' },
+    cat: { sofa: 'The cat is lying on the sofa.', table: 'The cat is sitting under the table.', shelf: 'The cat is up on the shelf.' },
+    item: { flowers: 'There are flowers on the table.', cake: 'There is a cake on the table.', laptop: 'There is a laptop on the table.' },
+    pic: { boat: 'The picture on the wall shows a boat.', hills: 'The picture on the wall shows mountains.', pear: 'The picture on the wall shows a pear.' },
+    lamp: { on: 'The lamp is on.', off: 'The lamp is off.', none: 'There is no lamp.' },
+    rug: { round: 'There is a round rug on the floor.', stripes: 'There is a striped rug on the floor.', none: 'There is no rug.' },
+    clock: { three: 'The clock says three o’clock.', seven: 'The clock says half past seven.', ten: 'The clock says a quarter past ten.' },
+    sofa: { red: 'The sofa is red.', green: 'The sofa is green.', yellow: 'The sofa is yellow.' }
+  };
+  const ROOM_WORD = { win: 'the weather', cat: 'the cat', item: 'the table', pic: 'the picture', lamp: 'the lamp', rug: 'the rug', clock: 'the clock', sofa: 'the sofa' };
+
+  function cat(x, y, s) {
+    return `<g transform="translate(${x} ${y}) scale(${s})" fill="#2F2A33">
+      <path d="M14 6c12-2 18-12 14-20" fill="none" stroke="#2F2A33" stroke-width="5" stroke-linecap="round"/>
+      <ellipse cx="0" cy="4" rx="19" ry="11"/><circle cx="-17" cy="-6" r="10"/>
+      <path d="M-26-10l-1-11 8 5zM-9-12l3-10-10 5z"/>
+      <circle cx="-21" cy="-7" r="2" fill="#F6D76B"/><circle cx="-13" cy="-7" r="2" fill="#F6D76B"/>
+      <path d="M-19-2h4l-2 2z" fill="#E79A9A"/></g>`;
+  }
+
+  function room(a) {
+    const sky = { sun: '#8FD0EE', moon: '#1E2C57', rain: '#9DAEBA' }[a.win];
+    const sofa = { red: ['#C9443E', '#A73029'], green: ['#4B9A68', '#357550'], yellow: ['#E6B53A', '#C2912A'] }[a.sofa];
+    const hands = { three: [90, 0], seven: [225, 180], ten: [307, 90] }[a.clock];
+    const hand = (deg, len, w) => { const r = (deg - 90) * Math.PI / 180; return `<line x1="236" y1="42" x2="${(236 + Math.cos(r) * len).toFixed(1)}" y2="${(42 + Math.sin(r) * len).toFixed(1)}" stroke="#2B3A42" stroke-width="${w}" stroke-linecap="round"/>`; };
+    let s = `<svg viewBox="0 0 320 240" aria-hidden="true"><rect width="320" height="240" fill="#F2DDBF"/><rect y="170" width="320" height="70" fill="#B8855A"/><rect y="166" width="320" height="6" fill="#8D623C"/>`;
+    s += `<rect x="24" y="16" width="96" height="78" rx="4" fill="#fff"/><rect x="31" y="23" width="82" height="64" fill="${sky}"/>`;
+    if (a.win === 'sun') s += '<circle cx="92" cy="42" r="12" fill="#FFCB3D"/><g stroke="#FFCB3D" stroke-width="3" stroke-linecap="round"><path d="M92 24v-1M110 42h1M105 29l1-1M105 55l1 1M79 29l-1-1M79 55l-1 1M74 42h-1M92 60v1"/></g><path d="M36 78c4-9 16-9 19-2 8-5 17 0 17 11H36z" fill="#fff"/>';
+    if (a.win === 'moon') s += '<path d="M96 30a15 15 0 1 0 9 25 13 13 0 0 1-9-25z" fill="#FBE9A5"/><g fill="#fff"><circle cx="45" cy="36" r="1.8"/><circle cx="58" cy="52" r="1.4"/><circle cx="44" cy="68" r="1.6"/><circle cx="66" cy="33" r="1.4"/><circle cx="82" cy="73" r="1.6"/></g>';
+    if (a.win === 'rain') s += '<path d="M46 50c-2-14 16-18 22-8 11-5 21 2 18 12 7 2 6 11-1 11H49c-10 0-11-13-3-15z" fill="#EEF2F5"/><g stroke="#2E6E9E" stroke-width="3" stroke-linecap="round"><path d="M50 71l-3 9M63 71l-3 9M76 71l-3 9M89 71l-3 9"/></g>';
+    s += '<path d="M72 23v64M31 55h82" stroke="#fff" stroke-width="4"/>';
+    s += '<rect x="138" y="22" width="68" height="54" fill="#6D4A2C"/><rect x="144" y="28" width="56" height="42" fill="#FFF8EA"/>';
+    if (a.pic === 'boat') s += '<rect x="144" y="54" width="56" height="16" fill="#3F8FBF"/><path d="M156 54h32l-6 9h-20z" fill="#A5432F"/><path d="M171 31v21h-15zM174 35v17h12z" fill="#E9573F"/>';
+    if (a.pic === 'hills') s += '<path d="M144 70l18-31 12 19 9-13 17 25z" fill="#5E7F6B"/><path d="M162 39l-6 11 6-3 5 3zM183 45l-4 6 4-1 4 1z" fill="#fff"/>';
+    if (a.pic === 'pear') s += '<path d="M172 36c5 0 6 5 7 10 2 6 7 8 7 14 0 6-6 8-14 8s-14-2-14-8c0-6 5-8 7-14 1-5 2-10 7-10z" fill="#9DB83B"/><path d="M172 37c0-4 2-6 5-7" stroke="#6D4A2C" stroke-width="3" fill="none"/>';
+    s += '<circle cx="236" cy="42" r="21" fill="#2B3A42"/><circle cx="236" cy="42" r="17.5" fill="#fff"/><g fill="#2B3A42"><circle cx="236" cy="28" r="1.6"/><circle cx="250" cy="42" r="1.6"/><circle cx="236" cy="56" r="1.6"/><circle cx="222" cy="42" r="1.6"/></g>' + hand(hands[0], 8.5, 3.6) + hand(hands[1], 13, 2.6);
+    s += '<rect x="250" y="106" width="62" height="6" rx="2" fill="#6D4A2C"/><g><rect x="292" y="84" width="6" height="22" fill="#C9443E"/><rect x="299" y="80" width="6" height="26" fill="#2F6E8E"/><rect x="305" y="86" width="5" height="20" fill="#E6B53A"/></g>';
+    if (a.rug === 'round') s += '<ellipse cx="176" cy="216" rx="84" ry="17" fill="#2F6E8E"/><ellipse cx="176" cy="216" rx="64" ry="12" fill="#69A9C2"/><ellipse cx="176" cy="216" rx="36" ry="6.5" fill="#2F6E8E"/>';
+    if (a.rug === 'stripes') s += '<path d="M104 202h148l14 30H90z" fill="#F7EFE2"/><g fill="#C9443E"><path d="M104 202h18l-10 30H90zM140 202h18l-5 30h-20zM176 202h18l2 30h-20zM212 202h18l8 30h-20z"/></g>';
+    s += `<rect x="14" y="116" width="128" height="50" rx="14" fill="${sofa[1]}"/><rect x="6" y="138" width="24" height="52" rx="10" fill="${sofa[0]}"/><rect x="126" y="138" width="24" height="52" rx="10" fill="${sofa[0]}"/><rect x="28" y="150" width="100" height="36" rx="6" fill="${sofa[0]}"/><path d="M78 152v32" stroke="${sofa[1]}" stroke-width="3"/><path d="M20 190v8M136 190v8" stroke="#5B3D23" stroke-width="6"/>`;
+    if (a.lamp !== 'none') {
+      if (a.lamp === 'on') s += '<path d="M172 100l-34 92h68z" fill="#FFE68A" opacity=".45"/><circle cx="172" cy="100" r="32" fill="#FFE68A" opacity=".55"/>';
+      s += `<path d="M172 108v82" stroke="#3C464C" stroke-width="5"/><ellipse cx="172" cy="191" rx="17" ry="5" fill="#3C464C"/><path d="M160 82h24l8 27h-40z" fill="${a.lamp === 'on' ? '#FFD34F' : '#7C8A92'}"/>`;
+    }
+    s += '<path d="M214 150h96" stroke="#7A5230" stroke-width="8" stroke-linecap="round"/><path d="M224 153v44M300 153v44" stroke="#7A5230" stroke-width="7"/>';
+    if (a.item === 'flowers') s += '<path d="M252 146l4-20h16l4 20z" fill="#3E8E9E"/><path d="M258 128l-6-16M264 128v-20M270 128l7-15" stroke="#4B8B4F" stroke-width="3"/><circle cx="251" cy="110" r="7" fill="#E9573F"/><circle cx="264" cy="104" r="7.5" fill="#F6C445"/><circle cx="278" cy="111" r="7" fill="#D86BA0"/>';
+    if (a.item === 'cake') s += '<ellipse cx="264" cy="145" rx="29" ry="4.5" fill="#fff"/><rect x="241" y="122" width="46" height="22" rx="4" fill="#8A4B32"/><path d="M241 128c0-9 46-9 46 0 0 6-6 7-7 2-2 7-9 7-10 0-2 8-10 8-11 0-2 7-9 6-10-1-2 5-8 4-8-1z" fill="#FFF3F0"/><circle cx="264" cy="118" r="4.5" fill="#D43A3A"/>';
+    if (a.item === 'laptop') s += '<path d="M240 114h46l4 28h-54z" fill="#39454D"/><path d="M244 118h38l3 21h-44z" fill="#8FD0EE"/><path d="M230 142h66l3 5h-72z" fill="#AEB9BF"/>';
+    if (a.cat === 'sofa') s += cat(84, 143, 1.05);
+    if (a.cat === 'table') s += cat(264, 186, 1.05);
+    if (a.cat === 'shelf') s += cat(270, 95, .8);
+    return s + '</svg>';
+  }
+
+  /* ---------- faces ---------- */
+  const FACE = {
+    hair: ['short', 'long', 'curly', 'bun', 'bald', 'ponytail', 'headscarf', 'hat'],
+    color: ['black', 'brown', 'blond', 'red', 'grey'],
+    glasses: ['none', 'round', 'square', 'dark'],
+    beard: ['none', 'moustache', 'beard'],
+    mouth: ['smile', 'serious', 'surprised'],
+    top: ['red', 'green', 'blue', 'yellow'],
+    pattern: ['plain', 'striped'],
+    ear: ['no', 'yes']
+  };
+  const FACE_WORD = { hair: 'the hair or the head', color: 'the hair colour', glasses: 'the glasses', beard: 'the beard or moustache', mouth: 'the mood', top: 'the colour of the clothes', pattern: 'the stripes', ear: 'the earrings' };
+  const canBeard = h => ['short', 'bald', 'hat', 'curly'].includes(h);
+  const canEar = h => ['long', 'bun', 'ponytail', 'curly'].includes(h);
+  const hasColor = h => !['bald', 'headscarf'].includes(h);
+  function tidyFace(a) {
+    const b = { ...a };
+    if (!canBeard(b.hair)) b.beard = 'none';
+    if (!canEar(b.hair) || b.beard !== 'none') b.ear = 'no';
+    if (!hasColor(b.hair) && b.beard === 'none') b.color = 'brown';
+    return b;
+  }
+
+  function face(a) {
+    const skin = [['#F6D2B3', '#E3B391'], ['#EAB88F', '#D19A70'], ['#C98E63', '#AD744B'], ['#8E5B3C', '#74472D']][a.skin];
+    const hair = { black: '#26211F', brown: '#6A4128', blond: '#E2B550', red: '#C1502A', grey: '#A9AFB3' }[a.color];
+    const top = { red: ['#C9443E', '#F3B9AE'], green: ['#3F8F63', '#BFE3CC'], blue: ['#2F6E9E', '#B9D9EE'], yellow: ['#E3AE2E', '#FFF0BF'] }[a.top];
+    const bg = ['#D9EAE7', '#E6E0F0', '#F5E4D3', '#DDE8F5'][a.bg];
+    const scarf = ['#7A4E8C', '#2C7C86', '#B8475E'][a.scarf];
+    let s = `<svg viewBox="0 0 120 130" aria-hidden="true"><rect width="120" height="130" rx="12" fill="${bg}"/>`;
+    if (a.hair === 'long') s += `<path d="M30 56c0-46 60-46 60 0 0 20 3 36 8 48H22c5-12 8-28 8-48z" fill="${hair}"/>`;
+    if (a.hair === 'curly') s += `<g fill="${hair}"><circle cx="34" cy="50" r="14"/><circle cx="86" cy="50" r="14"/><circle cx="42" cy="32" r="15"/><circle cx="78" cy="32" r="15"/><circle cx="60" cy="25" r="16"/><circle cx="33" cy="67" r="11"/><circle cx="87" cy="67" r="11"/></g>`;
+    if (a.hair === 'bun') s += `<circle cx="60" cy="17" r="12" fill="${hair}"/>`;
+    if (a.hair === 'ponytail') s += `<path d="M84 34c22-4 26 26 14 50-4 6-12 3-10-4 4-14 4-28-6-36z" fill="${hair}"/>`;
+    if (a.hair === 'headscarf') s += `<path d="M60 18c-28 0-36 24-34 46 1 18-6 30-12 40h92c-6-10-13-22-12-40 2-22-6-46-34-46z" fill="${scarf}"/>`;
+    s += `<clipPath id="${a.id}"><path d="M14 130c1-22 16-32 46-32s45 10 46 32z"/></clipPath><rect x="50" y="82" width="20" height="24" fill="${skin[1]}"/><path d="M14 130c1-22 16-32 46-32s45 10 46 32z" fill="${top[0]}"/>`;
+    if (a.pattern === 'striped') s += `<g clip-path="url(#${a.id})" stroke="${top[1]}" stroke-width="5"><path d="M0 107h120M0 118h120M0 129h120"/></g>`;
+    if (a.hair !== 'headscarf') s += `<path d="M48 97c2 9 22 9 24 0l-2-3H50z" fill="${skin[1]}"/>`;
+    else s += `<path d="M34 78c4 24 48 24 52 0 6 12 8 22 4 30-16 10-44 10-60 0-4-8-2-18 4-30z" fill="${scarf}"/><path d="M42 98c10 7 26 7 36 0" stroke="rgba(0,0,0,.22)" stroke-width="2.5" fill="none"/>`;
+    if (a.hair !== 'headscarf') s += `<circle cx="35" cy="60" r="6" fill="${skin[1]}"/><circle cx="85" cy="60" r="6" fill="${skin[1]}"/>`;
+    s += `<ellipse cx="60" cy="58" rx="25" ry="31" fill="${skin[0]}"/>`;
+    const fringe = {
+      short: `<path d="M34 52c-3-30 14-34 28-33 18 0 28 12 24 33-4-8-6-13-9-17-12 5-26 5-35 2-4 4-6 8-8 15z" fill="${hair}"/>`,
+      long: `<path d="M34 58c-2-34 16-37 26-37s28 3 26 37c-6-10-12-20-20-26-8 8-22 14-32 26z" fill="${hair}"/>`,
+      curly: `<g fill="${hair}"><circle cx="44" cy="35" r="9"/><circle cx="57" cy="31" r="9"/><circle cx="70" cy="32" r="9"/><circle cx="79" cy="40" r="7"/><circle cx="38" cy="43" r="7"/></g>`,
+      bun: `<path d="M34 54c-2-26 12-33 26-33s28 7 26 33c-5-13-14-20-26-20s-21 7-26 20z" fill="${hair}"/>`,
+      ponytail: `<path d="M34 54c-2-26 12-33 26-33s28 7 26 33c-6-9-10-14-14-17-14 1-28 5-38 17z" fill="${hair}"/>`,
+      bald: `<path d="M44 36c5-5 10-7 16-7" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55" fill="none"/>`,
+      headscarf: `<path d="M33 60c-3-28 13-37 27-37s30 9 27 37c-4-16-13-25-27-25s-23 9-27 25z" fill="${scarf}"/>`,
+      hat: `<path d="M35 56c0-8 1-12 3-16h44c2 4 3 8 3 16l-4-8H39z" fill="${hair}"/><path d="M35 38c0-28 50-28 50 0z" fill="#33424B"/><rect x="24" y="36" width="72" height="8" rx="4" fill="#33424B"/><rect x="36" y="30" width="48" height="6" fill="#E3AE2E"/>`
+    };
+    s += fringe[a.hair];
+    s += `<path d="M44 48c3-3 8-3 11 0M65 48c3-3 8-3 11 0" stroke="${hasColor(a.hair) && a.color !== 'blond' ? hair : '#4A3427'}" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="50" cy="57" r="3" fill="#22201F"/><circle cx="70" cy="57" r="3" fill="#22201F"/><path d="M60 60l-3 9h5" stroke="${skin[1]}" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    if (a.beard === 'beard') s += `<path d="M35 62c1 30 14 34 25 34s24-4 25-34c-4 10-8 12-12 11-5-4-21-4-26 0-4 1-8-1-12-11z" fill="${hair}"/>`;
+    if (a.mouth === 'smile') s += `<path d="M50 77c5 7 15 7 20 0z" fill="#fff" stroke="#9A3B35" stroke-width="2.4" stroke-linejoin="round"/>`;
+    if (a.mouth === 'serious') s += '<path d="M51 79h18" stroke="#9A3B35" stroke-width="3" stroke-linecap="round"/>';
+    if (a.mouth === 'surprised') s += '<ellipse cx="60" cy="79" rx="5" ry="6.5" fill="#6E2723"/>';
+    if (a.beard === 'moustache') s += `<path d="M60 71c-4-3-11-1-14 4 5 1 11 1 14-1 3 2 9 2 14 1-3-5-10-7-14-4z" fill="${hair}"/>`;
+    if (a.glasses === 'round') s += '<g fill="rgba(255,255,255,.35)" stroke="#22201F" stroke-width="2.6"><circle cx="50" cy="57" r="9"/><circle cx="70" cy="57" r="9"/><path d="M59 56h2" /></g>';
+    if (a.glasses === 'square') s += '<g fill="rgba(255,255,255,.35)" stroke="#A3261F" stroke-width="2.8"><rect x="40" y="50" width="18" height="14" rx="1.5"/><rect x="62" y="50" width="18" height="14" rx="1.5"/><path d="M58 56h4"/></g>';
+    if (a.glasses === 'dark') s += '<g fill="#22201F"><rect x="39" y="50" width="19" height="14" rx="6"/><rect x="62" y="50" width="19" height="14" rx="6"/><rect x="56" y="54" width="8" height="3"/></g>';
+    if (a.ear === 'yes') s += '<g fill="#F3C33C" stroke="#A97C12" stroke-width="1"><circle cx="35" cy="70" r="4.2"/><circle cx="85" cy="70" r="4.2"/></g>';
+    return s + '</svg>';
+  }
+
+  function faceText(a, where) {
+    const c = a.color;
+    const hair = { short: `short ${c} hair`, long: `long ${c} hair`, curly: `curly ${c} hair`, bun: `${c} hair in a bun`, bald: a.beard === 'none' ? 'no hair at all' : `no hair on the head, but a ${c} ${a.beard}`, ponytail: `${c} hair in a ponytail`, headscarf: '', hat: `${c} hair under a dark hat` }[a.hair];
+    const parts = [];
+    parts.push(a.hair === 'headscarf' ? `I met this person ${where}. She was wearing a headscarf.` : `I met this person ${where}. They had ${hair}${a.hair !== 'bald' && a.beard !== 'none' ? ` and a ${a.beard}` : ''}.`);
+    const g = { none: 'no glasses', round: 'round glasses', square: 'square red glasses', dark: 'sunglasses' }[a.glasses];
+    parts.push(`${a.hair === 'headscarf' ? 'She' : 'They'} wore ${g} and ${a.pattern === 'striped' ? 'a striped' : 'a plain'} ${a.top} top${a.ear === 'yes' ? ', and gold earrings' : ''}.`);
+    parts.push({ smile: 'What a nice smile!', serious: 'The face was very serious.', surprised: 'The mouth was wide open, as if something had just happened.' }[a.mouth]);
+    const none = [];
+    if (canBeard(a.hair) && a.beard === 'none') none.push('no beard');
+    if (canEar(a.hair) && a.beard === 'none' && a.ear === 'no') none.push('no earrings');
+    if (none.length) parts.push(`I saw ${none.join(' and ')}.`);
+    return parts.join(' ');
+  }
+
+  /* ---------- town maps ---------- */
+  const X = i => 10 + i * 85, Y = j => 10 + j * 82;
+  function town(m, opt = {}) {
+    const tint = ['#F6D9C8', '#D7E9D2', '#D5E4F3', '#F4E6B8', '#E6DAF0'];
+    let s = `<svg class="town" viewBox="0 -2 360 448" role="group" aria-label="Map of the town"><rect y="-2" width="360" height="432" rx="10" fill="#8C9AA0"/><g stroke="#fff" stroke-width="1.6" stroke-dasharray="6 7" opacity=".75">`;
+    for (let i = 0; i < 5; i++) s += `<path d="M${X(i)} 4v414"/>`;
+    for (let j = 0; j < 6; j++) s += `<path d="M4 ${Y(j)}h350"/>`;
+    s += '</g>';
+    m.blocks.forEach((b, k) => {
+      const c = k % 4, r = Math.floor(k / 4), x = 20 + c * 85, y = 20 + r * 82;
+      const state = opt.mark && opt.mark[k];
+      s += `<g class="blk${state ? ' ' + state : ''}" data-k="${k}"${opt.tap ? ` role="button" tabindex="0" aria-label="${b[0]}"` : ''}><rect x="${x}" y="${y}" width="65" height="62" rx="7" fill="${b[0] === 'park' ? '#A9D59B' : tint[(k * 7 + r) % 5]}"/><text x="${x + 32.5}" y="${y + 32}" font-size="23" text-anchor="middle">${b[1]}</text><text x="${x + 32.5}" y="${y + 53}" font-size="11.5" font-weight="700" text-anchor="middle" fill="#1C2B30">${b[0]}</text></g>`;
+    });
+    const w = m.way, sx = X(w.pts[0][0]), sy = Y(w.pts[0][1]);
+    if (opt.route) {
+      const p = [...w.pts, w.end].map(([i, j]) => `${X(i).toFixed(1)} ${Y(j).toFixed(1)}`).join('L');
+      const [ex, ey] = [X(w.end[0]), Y(w.end[1])];
+      s += `<path class="way" pathLength="1" d="M${p}" fill="none" stroke="#C9303B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${ex}" cy="${ey}" r="8" fill="#fff" stroke="#C9303B" stroke-width="5"/>`;
+    }
+    s += `<g><circle cx="${sx}" cy="${sy}" r="10" fill="#FF8A2A" stroke="#fff" stroke-width="3"/><path d="M${sx} ${sy - 5}l4.5 8h-9z" fill="#fff"/><text x="${Math.min(Math.max(sx, 24), 334)}" y="442" font-size="12.5" font-weight="700" text-anchor="middle" class="startlabel">START</text></g>`;
+    return s + '</svg>';
+  }
+
+  function makeWay(r, L) {
+    const D = [[0, -1], [1, 0], [0, 1], [-1, 0]], turns = L + 1;
+    for (let n = 0; n < 900; n++) {
+      let i = r.int(5), j = 5, d = 0, ok = true;
+      const pts = [[i, j]], seen = new Set([i + ',' + j]), legs = [];
+      for (let t = 0; t <= turns && ok; t++) {
+        const last = t === turns, k = last ? r.int(3) : 1 + r.int(t === 0 ? 3 : 2);
+        for (let s = 0; s < k; s++) {
+          const a = i + D[d][0], b = j + D[d][1];
+          if (a < 0 || a > 4 || b < 0 || b > 5 || seen.has(a + ',' + b)) { ok = false; break; }
+          i = a; j = b; seen.add(a + ',' + b); pts.push([a, b]);
+        }
+        if (!ok) break;
+        if (last) {
+          const a = i + D[d][0], b = j + D[d][1];
+          if (a < 0 || a > 4 || b < 0 || b > 5 || seen.has(a + ',' + b)) break;
+          const sides = [{ left: [i - 1, j - 1], right: [i, j - 1] }, { left: [i, j - 1], right: [i, j] }, { left: [i, j], right: [i - 1, j] }, { left: [i - 1, j], right: [i - 1, j - 1] }][d];
+          const good = ['left', 'right'].filter(q => { const [c, w] = sides[q]; return c >= 0 && c < 4 && w >= 0 && w < 5; });
+          if (!good.length || pts.length < 4) break;
+          const side = r.pick(good), [c, w] = sides[side];
+          legs.push({ k });
+          return { pts, end: [i + D[d][0] / 2, j + D[d][1] / 2], legs, side, dest: w * 4 + c };
+        }
+        const turn = r() < .5 ? 'left' : 'right';
+        legs.push({ k, turn });
+        d = (d + (turn === 'left' ? 3 : 1)) % 4;
+      }
+    }
+    return { pts: [[2, 5], [2, 4], [2, 3], [1, 3]], end: [.5, 3], legs: [{ k: 2, turn: 'left' }, { k: 1 }], side: 'right', dest: 8 };
+  }
+
+  function wayText(w) {
+    const num = ['', 'one block', 'two blocks', 'three blocks', 'four blocks'], ord = ['first', 'second', 'third', 'fourth'];
+    return w.legs.map((l, n) => {
+      if (n === 0) return `Start at the orange point and go straight on for ${num[l.k]}, then turn ${l.turn}.`;
+      if (l.turn) return `Go on for ${num[l.k]} and turn ${l.turn} again.`.replace(' again.', n > 1 || l.turn === w.legs[n - 1].turn ? ' again.' : '.');
+      return `It is the ${ord[l.k]} building on your ${w.side}.`;
+    }).join(' ');
+  }
+
+  return { ROOM, ROOM_WORD, room, FACE, FACE_WORD, tidyFace, face, faceText, town, makeWay, wayText };
+})();
+
+/* Voice Ping-Pong: two friends, one card each, one voice message each.
+   Both phones deal the same cards from the same numbers, so no server is needed.
+   Results travel inside the link that the friends send each other. */
+(() => {
+  'use strict';
+  const D = window.VPP_DATA, A = window.VPP_ART, app = document.getElementById('app');
+  const demo = /^phone[01]\|/.test(window.name) ? { side: +window.name[5], names: window.name.split('|').slice(1, 3) } : null;
+  const PUBLIC = 'https://selfpy.github.io/voice-ping-pong/';
+  const HOME = !demo && /^https?:$/.test(location.protocol) ? location.origin + location.pathname : PUBLIC;
+  const STORE = demo ? 'vpp-try-' + demo.side : 'vpp1';
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- small helpers ---------- */
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const k in attrs || {}) {
+      const v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') e.className = v; else if (k === 'svg') e.innerHTML = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'value') e.value = v; else e.setAttribute(k, v === true ? '' : v);
+    }
+    for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+    return e;
+  }
+  const ICON = {
+    mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>',
+    ear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13.5" width="4.6" height="7" rx="1.6" fill="currentColor"/><rect x="16.4" y="13.5" width="4.6" height="7" rx="1.6" fill="currentColor"/></svg>',
+    chat: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3zm-4 7.2h8v1.8H8zm0 3.4h5.4v1.8H8z"/></svg>',
+    play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>',
+    star: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7L12 17.5l-6 3.3 1.3-6.7-5-4.6 6.8-.8z"/></svg>',
+    brand: '<svg viewBox="0 0 30 22" aria-hidden="true"><g fill="var(--say)"><rect x="0" y="8" width="3" height="6" rx="1.5"/><rect x="5" y="4" width="3" height="14" rx="1.5"/><rect x="10" y="7" width="3" height="8" rx="1.5"/></g><circle cx="17.4" cy="5" r="3.4" fill="var(--ball)"/><g fill="var(--hear)"><rect x="17" y="12" width="3" height="6" rx="1.5"/><rect x="22" y="7" width="3" height="12" rx="1.5"/><rect x="27" y="10" width="3" height="7" rx="1.5"/></g></svg>'
+  };
+  const ic = n => h('span', { svg: ICON[n], style: 'display:contents' });
+  function rng(str) {
+    let x = 1779033703 ^ str.length;
+    for (let i = 0; i < str.length; i++) { x = Math.imul(x ^ str.charCodeAt(i), 3432918353); x = x << 13 | x >>> 19; }
+    x = Math.imul(x ^ x >>> 16, 2246822507); x = Math.imul(x ^ x >>> 13, 3266489909); let a = (x ^= x >>> 16) >>> 0;
+    const f = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    f.int = n => Math.floor(f() * n); f.pick = l => l[f.int(l.length)];
+    f.shuffle = l => { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const j = f.int(i + 1); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+    f.sample = (l, k) => f.shuffle(l).slice(0, k);
+    return f;
+  }
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  const clean = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 20);
+
+  /* ---------- memory (this phone only) ---------- */
+  const fresh = () => ({ v: 1, pair: '', me: 0, names: ['', ''], tel: '', cur: 1, vars: {}, res: [{}, {}], days: [], snd: true, solo: { ok: 0, run: 0 } });
+  let S = fresh();
+  try { const o = JSON.parse(localStorage.getItem(STORE)); if (o && o.v === 1) S = Object.assign(fresh(), o); } catch (e) { /* private window: play without memory */ }
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* same */ } };
+  if (demo && !S.pair) Object.assign(S, { pair: 'demo27', me: demo.side, names: demo.names });
+  const ui = { tab: 'say', open: false, pick: null, set: [], quiz: {}, fb: [], better: '', banner: null, other: null, solo: null, sure: false, ball: '', shake: false };
+  const R = (role, n) => S.res[role][n] || (S.res[role][n] = {});
+  const me = () => S.names[S.me] || 'You', friend = () => S.names[1 - S.me] || 'your friend';
+  const points = () => S.res.reduce((t, r) => t + Object.values(r).reduce((q, x) => q + (x.d ? x.p : 0), 0), 0);
+  function streak() {
+    const set = new Set(S.days), d = new Date(); let k = 0;
+    const key = q => `${q.getFullYear()}-${q.getMonth() + 1}-${q.getDate()}`;
+    if (!set.has(key(d))) d.setDate(d.getDate() - 1);
+    while (set.has(key(d))) { k++; d.setDate(d.getDate() - 1); }
+    return k;
+  }
+  const mark = () => { if (!S.days.includes(today())) S.days = [...S.days, today()].slice(-400); save(); };
+
+  /* ---------- the link that carries a turn ---------- */
+  const enc = o => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + 'z';
+  const dec = s => { try { s = String(s).trim().replace(/[\s\S]*#/, ''); if (!s.endsWith('z')) return null; return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.slice(0, -1).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); } catch (e) { return null; } };
+  function pack(role) { const r = S.res[role], top = Math.max(0, ...Object.keys(r).filter(n => r[n].s || r[n].d).map(Number)); let o = ''; for (let n = 1; n <= top; n++) { const x = r[n] || {}; o += x.d ? (x.s ? 'abc' : '012')[x.p] : x.s ? 's' : '-'; } return o; }
+  function merge(role, str) { [...str].forEach((c, k) => { if (c === '-') return; const x = R(role, k + 1), p = '012abc'.indexOf(c); if ('sabc'.includes(c)) x.s = 1; if (p >= 0 && !x.d) { x.d = 1; x.p = p % 3; } }); }
+  const packVars = () => Object.entries(S.vars).filter(([, v]) => v).map(([n, v]) => n + '.' + v).join('_');
+  const linkFor = (kind, n) => HOME + '#' + enc([1, S.pair, S.me, S.names[0], S.names[1], n, kind, packVars(), pack(0), pack(1)]);
+  function readLink(hash) {
+    const a = dec(hash);
+    if (!Array.isArray(a) || a[0] !== 1 || !/^[a-z0-9]{6}$/.test(a[1]) || ![0, 1].includes(a[2]) || !Number.isInteger(a[5]) || a[5] < 1 || a[5] > 999 || !['i', 's', 'g'].includes(a[6]) || !/^[-s0-2a-c]{0,999}$/.test(a[8]) || !/^[-s0-2a-c]{0,999}$/.test(a[9]) || !/^[\d._]*$/.test(a[7])) return null;
+    return { pair: a[1], from: a[2], names: [clean(a[3]), clean(a[4])], n: a[5], kind: a[6], vars: a[7], res: [a[8], a[9]] };
+  }
+  function takeLink(l) {
+    if (!S.pair) { const keep = S.snd; S = fresh(); S.snd = keep; S.pair = l.pair; S.me = 1 - l.from; S.names = l.names; }
+    if (S.pair !== l.pair) { ui.other = l; return render(); }
+    if (l.from === S.me) { ui.banner = { t: 'This is your own link.', s: `Send it to ${friend()}. It opens your card there.` }; return render(); }
+    const had = R(l.from, l.n).d;
+    merge(l.from, l.res[l.from]); merge(S.me, l.res[S.me]);
+    l.vars.split('_').filter(Boolean).forEach(q => { const [n, v] = q.split('.').map(Number); if (n > 0 && n < 1000 && v > 0 && v < 10) S.vars[n] = v; });
+    S.cur = l.n; reset();
+    const m = R(S.me, l.n), f = R(l.from, l.n);
+    if (l.kind === 's') f.s = 1;
+    if (l.kind === 's') { ui.tab = 'hear'; ui.banner = m.d ? null : { quiet: true, t: `${friend()} has spoken.`, s: 'Play the voice message in WhatsApp, then answer here.' }; }
+    if (l.kind === 'g') { ui.tab = m.d ? 'say' : m.s ? 'hear' : 'say'; ui.banner = { t: f.p ? `${friend()} got it! +${f.p} for your team.` : `${friend()} didn’t find it this time.`, s: `${NAME[gameOf(l.n)]}, round ${l.n}.` }; if (f.p && !had) { ui.keep = true; bounce(); tune(true); } }
+    if (l.kind === 'i') { ui.banner = { t: `Hello ${me()}!`, s: `${friend()} wants to play. Turn your card and start.` }; }
+    save(); render(true);
+  }
+
+  /* ---------- the ten games ---------- */
+  const IDS = ['room', 'feel', 'lie', 'map', 'taboo', 'face', 'goal', 'hide', 'note', 'sell'];
+  const NAME = { room: 'Which room?', feel: 'Say it with feeling', lie: 'One of these is a lie', map: 'Follow me', taboo: 'Don’t say it', face: 'Who did I meet?', goal: 'The secret plan', hide: 'Hide three words', note: 'Leave a message', sell: 'Sell me this' };
+  const ASK = { room: f => `Find ${f}’s room`, feel: f => `What was ${f} feeling?`, lie: () => 'Which one was the lie?', map: f => `Where did ${f} stop?`, taboo: () => 'Which word was it?', face: f => `Who did ${f} meet?`, goal: f => `What did ${f} really want?`, hide: f => `Which words did ${f} hide?`, note: () => 'Did you catch everything?', sell: () => 'Would you buy it?' };
+  const RULE = {
+    room: (d, f) => `Describe this room. ${f} will see ${d.opts.length} rooms that look almost the same and has to find yours.`,
+    feel: () => 'Say the line with the secret feeling. Then go on for a minute in the same mood: what happened? Don’t name the feeling.',
+    lie: () => 'Tell three short stories about yourself. Two are true. The card tells you which one to invent.',
+    map: () => 'Explain the way from the orange point. Don’t say the name of the place where you stop.',
+    taboo: () => 'Explain the big word. The small words are forbidden, too.',
+    face: (d, f) => `You met this person today. Say where and describe them. ${f} will look for them among ${d.opts.length} faces.`,
+    goal: () => 'You both play a role. Send each other three short voice messages, like a real talk, and try to get what you want. Don’t say it directly.',
+    hide: (d, f) => `Talk about the topic for a minute and hide the three words in your story. Add other odd words to confuse ${f}.`,
+    note: (d, f) => `Leave this voicemail in your own words. ${f} has to catch every detail.`,
+    sell: () => 'Sell this thing in one minute: who needs it, what is great about it, and what it costs.'
+  };
+  const HOW = {
+    room: () => 'Play the voice message, then tap the room. You have two tries.', feel: () => 'Listen to the voice, not only to the words. You have two tries.', lie: () => 'Two stories are true. You have one try.',
+    map: () => 'Start at the orange point and follow the way with your finger. Then tap the place. You have two tries.', taboo: d => `The topic is “${d.fam}”. You have two tries.`, face: () => 'Play the voice message, then tap the face. You have two tries.',
+    goal: () => 'When the talk is over, guess the secret plan. You have one try.', hide: () => 'Tap three words, then check. You have one try.', note: () => 'Answer the four questions, then check. You may play the message twice.', sell: d => `${d.buyer} How many stars does the sales talk get?`
+  };
+  const levelOf = n => n <= 10 ? 1 : n <= 20 ? 2 : 3;
+  const orders = {};
+  function order(c) {
+    const key = S.pair + c; if (orders[key]) return orders[key];
+    let list = IDS;
+    if (c > 0) { const end = order(c - 1).slice(-3); for (let k = 0; k < 60; k++) { list = rng([S.pair, 'order', c, k].join('|')).shuffle(IDS); if (!list.slice(0, 3).some(g => end.includes(g))) break; } }
+    return orders[key] = list;
+  }
+  const gameOf = n => order(Math.floor((n - 1) / 10))[((n - 1) % 10 + (S.vars[n] || 0) * 3) % 10];
+  const nth = (tag, who, list, i) => { const o = rng([S.pair, tag, who].join('|')).shuffle(list); return o[((i % o.length) + o.length) % o.length]; };
+  function variants(r, target, keys, vals, n, lo, hi, tidy) {
+    const sig = a => keys.map(k => a[k]).join(), seen = new Set([sig(target)]), list = [target];
+    for (let g = 0; list.length < n && g < 900; g++) {
+      const a = { ...target };
+      for (const k of r.sample(keys, lo + r.int(hi - lo + 1))) a[k] = r.pick(vals(k).filter(v => v !== target[k]));
+      const b = tidy(a), away = keys.filter(k => b[k] !== target[k]).length;
+      if (away < lo || seen.has(sig(b))) continue;
+      seen.add(sig(b)); list.push(b);
+    }
+    const opts = r.shuffle(list); return { opts, ans: opts.indexOf(target) };
+  }
+  const MAKE = {
+    room(r, c) {
+      const keys = Object.keys(A.ROOM), vals = k => Object.keys(A.ROOM[k]), t = Object.fromEntries(keys.map(k => [k, r.pick(vals(k))]));
+      return { kind: 'one', tries: 2, keys, ...variants(r, t, keys, vals, c.L === 1 ? 4 : 6, [3, 2, 1][c.L - 1], [4, 3, 2][c.L - 1], x => x), say: keys.map(k => A.ROOM[k][t[k]]).join(' ') };
+    },
+    face(r, c) {
+      const keys = Object.keys(A.FACE), look = () => ({ skin: r.int(4), bg: r.int(4), scarf: r.int(3) });
+      const t = A.tidyFace({ ...Object.fromEntries(keys.map(k => [k, r.pick(A.FACE[k])])), ...look() }), where = nth('where', c.who, D.meetPlaces, c.i);
+      const v = variants(r, t, keys, k => A.FACE[k], c.L === 1 ? 6 : 9, [3, 2, 1][c.L - 1], [4, 3, 2][c.L - 1], x => A.tidyFace({ ...x, ...look() }));
+      return { kind: 'one', tries: 2, keys, where, ...v, say: A.faceText(t, where) };
+    },
+    feel(r, c) {
+      const pool = [1, 2, 3].filter(q => q <= c.L).flatMap(q => D.feelings[q]), t = nth('feel' + c.L, c.who, pool, c.i);
+      const opts = r.shuffle([t, ...r.sample(pool.filter(x => x !== t), c.L === 1 ? 5 : 7)]);
+      return { kind: 'one', tries: 2, line: nth('line', c.who, D.lines, c.i), feeling: t, opts, ans: opts.indexOf(t) };
+    },
+    lie(r, c) { const o = rng([S.pair, 'lie', c.who].join('|')).shuffle(D.lieTopics), i = ((c.i % 10) + 10) % 10; return { kind: 'one', tries: 1, opts: o.slice(i * 3, i * 3 + 3), ans: r.int(3) }; },
+    map(r, c) { const way = A.makeWay(r, c.L), blocks = r.sample(D.places, 20); return { kind: 'one', tries: 2, way, blocks, opts: blocks.map(b => b[0]), ans: way.dest, say: A.wayText(way) }; },
+    taboo(r, c) { const f = nth('fam', c.who, D.taboo, c.i), opts = r.shuffle(Object.keys(f.words)), ans = r.int(opts.length); return { kind: 'one', tries: 2, fam: f.name, opts, ans, ban: f.words[opts[ans]] }; },
+    goal(r, c) { const s = nth('goal', 'both', D.scenes, c.i), role = (c.who + Math.abs(c.i)) % 2 ? 'b' : 'a'; return { kind: 'one', tries: 1, scene: s.t, role: s[role][0], opts: s[role][1], ans: r.int(4) }; },
+    hide(r, c) { const topic = nth('topic', c.who, D.hideTopics, c.i), w = r.sample(D.hideWords.filter(x => !topic.includes(x)), 12), opts = r.shuffle(w); return { kind: 'three', topic, words: w.slice(0, 3), opts, ans: w.slice(0, 3).map(x => opts.indexOf(x)) }; },
+    note(r, c) { const t = nth('note', c.who, D.notes, c.i), v = t.s.map(q => r.pick(q[2])); return { kind: 'quiz', from: t.from, about: t.about, slots: t.s.map((q, k) => ({ lab: q[0], q: q[1], o: r.shuffle(q[2]), v: v[k] })), say: t.m(v) }; },
+    sell(r, c) { return { kind: 'stars', item: nth('sell', c.who, D.products, c.i), buyer: r.pick(D.buyers) }; }
+  };
+  const box = {};
+  function deal(n, who) {
+    const v = S.vars[n] || 0, id = gameOf(n), key = [S.pair, n, v, who].join('|');
+    if (box[key]) return box[key];
+    const c = Math.floor((n - 1) / 10), r = rng(key + '|' + id), d = MAKE[id](r, { L: levelOf(n), who, i: v ? -(c * 2 + v) : c });
+    const p = D.phrases[id];
+    return box[key] = Object.assign(d, { id, n, who, phrases: [...r.sample(p[0], 2), ...r.sample(p[1], 2)], twist: ['feel', 'goal', 'note'].includes(id) ? '' : nth('twist', who, D.twists, n) });
+  }
+  let uid = 0;
+  const pic = (d, a) => d.id === 'room' ? A.room(a) : A.face({ ...a, id: 'c' + (++uid) });
+
+  /* ---------- sound ---------- */
+  let ac;
+  function tock(f, at = 0, len = .07, vol = .22) {
+    if (!S.snd) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
+      const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .6, t + len);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
+    } catch (e) { /* no sound is fine */ }
+  }
+  const tune = ok => ok ? [660, 880, 1175].forEach((f, i) => tock(f, i * .11, .12)) : [240, 170].forEach((f, i) => tock(f, i * .15, .16));
+  const canTalk = 'speechSynthesis' in window;
+  function talk(text, done) {
+    if (!canTalk) return done && done();
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/…/g, ' ')), v = speechSynthesis.getVoices();
+    u.lang = 'en-GB'; u.rate = .94; u.voice = v.find(x => /en[-_]GB/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)) || null; if (done) u.onend = done; speechSynthesis.speak(u);
+  }
+  function bounce() {
+    if (calm) return;
+    const c = h('canvas', { class: 'balls', 'aria-hidden': 'true' }); document.body.append(c);
+    const w = c.width = innerWidth, H = c.height = innerHeight, x = c.getContext('2d'), t0 = performance.now();
+    const b = Array.from({ length: 22 }, () => ({ x: Math.random() * w, y: -30 - Math.random() * H * .6, vx: (Math.random() - .5) * 3, vy: 2 + Math.random() * 3, r: 7 + Math.random() * 6, c: Math.random() < .6 ? '#FF8A2A' : '#FFFFFF' }));
+    (function step(t) {
+      x.clearRect(0, 0, w, H);
+      for (const o of b) { o.vy += .38; o.x += o.vx; o.y += o.vy; if (o.y > H - o.r) { o.y = H - o.r; o.vy *= -.72; } x.beginPath(); x.arc(o.x, o.y, o.r, 0, 7); x.fillStyle = o.c; x.fill(); x.lineWidth = 1.2; x.strokeStyle = 'rgba(16,40,45,.3)'; x.stroke(); }
+      if (t - t0 < 2300) requestAnimationFrame(step); else c.remove();
+    })(t0);
+  }
+
+  /* ---------- Pip, the practice robot ---------- */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, droid = /Android/i.test(navigator.userAgent);
+  const P = { on: false, text: '', sess: '', live: '', typed: '', t0: 0, secs: 0, err: '', rec: null, tick: 0, hits: new Set(), won: false, d: null };
+  const norm = s => (' ' + String(s).toLowerCase().replace(/[’‘]/g, '\'').replace(/[^a-z0-9':]+/g, ' ') + ' ').replace(/\s+/g, ' ');
+  const heardAll = () => norm([P.text, P.sess, P.live, P.typed].join(' '));
+  const said = (t, phrase) => { let at = 0; for (const q of phrase.split('…').map(norm).map(x => x.trim()).filter(Boolean)) { const k = t.indexOf(' ' + q, at); if (k < 0) return false; at = k + q.length; } return true; };
+  const saidWord = (t, w) => new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, ' ?').replace(/(e|y)$/, '($1|i|ing)?') + '(s|es|ed|d|ing|er|ers)?\\b').test(t);
+  function nearest(t, head, map, max) {
+    const w = t.trim().split(' '); let best = null, dist = max + 1;
+    w.forEach((x, i) => { if (!head.test(x)) return; w.forEach((y, j) => { const q = Math.abs(i - j); if (i === j || q >= dist) return; for (const k in map) if (map[k].test(y)) { best = k; dist = q; } }); });
+    return best;
+  }
+  function facts(id, t) {
+    const o = {}, set = (k, v, re) => { if (re.test(t)) o[k] = v; };
+    if (id === 'room') {
+      set('win', 'sun', /\b(sun|sunny|sunshine)\b/); set('win', 'rain', /\brain/); set('win', 'moon', /\b(moon|night|stars?)\b/);
+      const cat = nearest(t, /^(cat|kitten)$/, { sofa: /^(sofa|couch)$/, table: /^(under|underneath|below|table|floor)$/, shelf: /^(shelf|books?)$/ }, 9); if (cat) o.cat = cat;
+      set('item', 'flowers', /\b(flowers?|vase)\b/); set('item', 'cake', /\bcake\b/); set('item', 'laptop', /\b(laptop|computer)\b/);
+      set('pic', 'boat', /\b(boat|ship|sailing)\b/); set('pic', 'hills', /\b(mountains?|hills?)\b/); set('pic', 'pear', /\b(pear|fruit)\b/);
+      set('lamp', 'on', /\b(lamp|light)( is| was|'s)?( switched| turned)? on\b(?! the\b)/); set('lamp', 'off', /\b(lamp|light)( is| was|'s)?( switched| turned)?( not on| off)\b/); set('lamp', 'none', /\b(no|without a|isn't a|not a) (lamp|light)\b/);
+      const RUG = '(rug|carpet)'; set('rug', 'round', new RegExp(`\\b(round|oval|circular)( \\w+){0,2} ${RUG}|${RUG}( \\w+){0,3} (round|oval|circular)\\b`)); set('rug', 'stripes', new RegExp(`strip\\w*( \\w+){0,2} ${RUG}|${RUG}( \\w+){0,5} strip`)); set('rug', 'none', new RegExp(`\\b(no|without a|isn't a|not a) ${RUG}`));
+      set('clock', 'three', /\b(three|3) o'?clock|\b3:00/); set('clock', 'seven', /half past (seven|7)|seven thirty|7:30/); set('clock', 'ten', /quarter past (ten|10)|ten fifteen|10:15/);
+      const c = nearest(t, /^(sofa|couch)$/, { red: /^red$/, green: /^green$/, yellow: /^yellow$/ }, 4); if (c) o.sofa = c;
+    } else {
+      set('hair', 'short', /\bshort( \w+){0,3} hair/); set('hair', 'long', /\blong( \w+){0,3} hair/); set('hair', 'curly', /\bcurl/); set('hair', 'bun', /\bbun\b/); set('hair', 'ponytail', /\bpony ?tail/); set('hair', 'bald', /\b(bald|no hair)\b/); set('hair', 'hat', /\b(hat|cap)\b/); set('hair', 'headscarf', /\b(head ?scarf|scarf|hijab)\b/);
+      const c = nearest(t, /^(hair|beard|moustache|mustache)$/, { black: /^(black|dark)$/, brown: /^brown$/, blond: /^(blond|blonde|fair)$/, red: /^(red|ginger)$/, grey: /^(grey|gray|silver|white)$/ }, 4); if (c) o.color = c;
+      set('glasses', 'round', /\bround( \w+)? glasses|glasses( \w+){0,2} round/); set('glasses', 'square', /\b(square|rectangular|red)( \w+)? glasses|glasses( \w+){0,2} (square|rectangular)/); set('glasses', 'dark', /\b(sunglasses|dark glasses)/); set('glasses', 'none', /\b(no|without|any) glasses/);
+      set('beard', 'moustache', /\b(moustache|mustache)/); set('beard', 'beard', /\bbeard/); set('beard', 'none', /\b(no|without a) beard/);
+      set('mouth', 'smile', /\b(smil|laugh|happy)/); set('mouth', 'serious', /\b(serious|strict|sad|not smiling)/); set('mouth', 'surprised', /\b(surprised|shocked|amazed)|mouth( \w+){0,3} open/);
+      const top = nearest(t, /^(top|shirt|t|sweater|jumper|pullover|blouse|dress|jacket|clothes)$/, { red: /^red$/, green: /^green$/, blue: /^blue$/, yellow: /^yellow$/ }, 4); if (top) o.top = top;
+      set('pattern', 'striped', /\bstrip/); set('pattern', 'plain', /\bplain\b/); set('ear', 'yes', /\bearrings?/); set('ear', 'no', /\b(no|without) earrings?/);
+    }
+    return o;
+  }
+  function pipRec() {
+    const rec = new SR(); rec.lang = 'en-US'; rec.interimResults = true; rec.continuous = !droid;
+    rec.onresult = e => {
+      if (droid) { const x = e.results[e.results.length - 1]; P.live = x[0].transcript; if (x.isFinal && x[0].confidence > 0) { P.text += ' ' + P.live; P.live = ''; } } else { P.sess = ''; P.live = ''; for (const x of e.results) { if (x.isFinal) P.sess += ' ' + x[0].transcript; else P.live += ' ' + x[0].transcript; } }
+      pipPaint();
+    };
+    rec.onerror = e => { if (['not-allowed', 'service-not-allowed'].includes(e.error)) P.err = 'denied'; else if (['network', 'audio-capture', 'language-not-supported'].includes(e.error)) P.err = 'fail'; if (P.err) pipPaint(true); };
+    rec.onend = () => { P.text += ' ' + P.sess + ' ' + P.live; P.sess = P.live = ''; if (P.on && !P.err && P.rec === rec) setTimeout(() => { try { rec.start(); } catch (e) { /* still busy */ } }, 200); };
+    rec.start(); return rec;
+  }
+  function pipStart(d) {
+    if (canTalk) speechSynthesis.cancel();
+    Object.assign(P, { on: true, text: '', sess: '', live: '', typed: '', t0: Date.now(), secs: 0, err: '', rec: null, hits: new Set(), won: false, d });
+    if (demo) P.err = 'demo'; else if (!SR) P.err = 'none'; else try { P.rec = pipRec(); } catch (e) { P.err = 'fail'; }
+    clearInterval(P.tick); P.tick = setInterval(() => { P.secs = Math.round((Date.now() - P.t0) / 1000); pipPaint(); if (P.secs >= 240) pipStop(); }, 400);
+    tock(720); render();
+  }
+  function pipStop(quiet) { if (!P.on) return; P.on = false; clearInterval(P.tick); const r = P.rec; P.rec = null; try { r && r.stop(); } catch (e) { /* already off */ } if (!quiet) { tock(420); setTimeout(render, 250); } }
+  const needs = d => d.id === 'hide' ? d.words.map(w => [w, t => saidWord(t, w)]) : d.id === 'note' ? d.slots.map(s => [s.v, t => t.includes(norm(s.v).trim()) || norm(s.v).trim().split(' ').filter(w => w.length > 3).every(w => t.includes(w)) && norm(s.v).trim().split(' ').some(w => w.length > 3)]) : d.id === 'map' ? [['straight on', t => /\bstraight\b/.test(t)], ['turn left', t => /\bleft\b/.test(t)], ['turn right', t => /\bright\b/.test(t)]].filter(([w]) => w !== 'turn left' && w !== 'turn right' || d.say.includes(w)) : d.id === 'sell' ? [['who needs it', t => /\b(you|people|everyone|everybody|anyone|perfect for|for)\b/.test(t)], ['what is great', t => /\b(special|best|great|amazing|perfect|better|love|only)\b/.test(t)], ['the price', t => /\b(\d+|euros?|dollars?|pounds?|lira|free|price|costs?)\b/.test(t)]] : [];
+  const bans = d => d.id === 'taboo' ? [d.opts[d.ans], ...d.ban] : d.id === 'feel' ? [d.feeling] : d.id === 'map' ? [d.opts[d.ans]] : [];
+  function pipPaint() {
+    const root = document.getElementById('pip'); if (!root || !P.d) return;
+    const d = P.d, t = heardAll(), words = t.trim() ? t.trim().split(' ').length : 0, goal = 60;
+    const q = s => root.querySelector(s);
+    q('.clock b').textContent = `${Math.floor(P.secs / 60)}:${String(P.secs % 60).padStart(2, '0')}`;
+    q('.count').textContent = words ? `${words} words` : '';
+    root.querySelectorAll('.wave i').forEach((b, i, l) => { b.classList.toggle('on', i / l.length < P.secs / goal); if (P.on) b.style.setProperty('--h', 18 + Math.random() * (P.live || P.typed ? 80 : 34)); });
+    const line = (P.text + ' ' + P.sess + ' ' + P.live).trim(); if (q('.said')) q('.said').textContent = line ? `“${line.slice(-260)}”` : '';
+    document.querySelectorAll('[data-phrase]').forEach(c => c.classList.toggle('on', said(t, c.dataset.phrase)));
+    for (const w of bans(d)) if (saidWord(t, w) && !P.hits.has(w)) { P.hits.add(w); tune(false); if (navigator.vibrate) navigator.vibrate(180); document.querySelectorAll(`[data-ban="${w}"]`).forEach(e => e.classList.add('hit')); }
+    let msg = P.hits.size ? `Careful! You said ${[...P.hits].map(w => `“${w}”`).join(' and ')}.` : '';
+    if (d.id === 'room' || d.id === 'face') {
+      const f = facts(d.id, t), got = Object.keys(f), left = d.opts.map((o, i) => got.every(k => o[k] === f[k]) ? i : -1).filter(i => i >= 0), W = d.id === 'room' ? A.ROOM_WORD : A.FACE_WORD, what = d.id === 'room' ? 'room' : 'face';
+      root.querySelectorAll('.mini').forEach((m, i) => { m.classList.toggle('out', !left.includes(i)); m.classList.toggle('found', left.length === 1 && left[0] === i && i === d.ans); });
+      const wrong = got.filter(k => f[k] !== d.opts[d.ans][k]);
+      if (!got.length) msg = `Pip hears you, but no details yet. Start with ${W[d.keys[0]]}.`;
+      else if (wrong.length) msg = `Pip is confused. Say it again: ${wrong.map(k => W[k]).join(', ')}.`;
+      else if (left.length === 1) { msg = `Pip found your ${what}! Your friend can do it, too.`; if (!P.won) { P.won = true; tune(true); bounce(); } } else { const open = d.keys.filter(k => !got.includes(k) && new Set(left.map(i => d.opts[i][k])).size > 1); msg = `${left.length} ${what}s are still possible. Say something about ${open.slice(0, 2).map(k => W[k]).join(' or ')}.`; }
+    } else {
+      const n = needs(d), ok = n.map(([, f]) => f(t)); root.querySelectorAll('[data-need]').forEach((c, i) => c.classList.toggle('on', ok[i]));
+      if (!msg && n.length) msg = ok.every(Boolean) ? 'Pip heard all of it. Well done!' : '';
+    }
+    q('.pipsay').textContent = msg;
+  }
+  function pipView(d) {
+    const mine = P.d === d;
+    if (!P.on && !(mine && P.secs)) return h('div', { class: 'part' }, h('h3', {}, 'Practise first with Pip'), h('p', { class: 'note' }, d.id === 'room' || d.id === 'face' ? 'Pip is the practice robot. It listens to you and crosses out what doesn’t fit, until only your card is left.' : d.id === 'taboo' ? 'Pip is the practice robot. It listens and buzzes when you say a forbidden word.' : 'Pip is the practice robot. It listens, counts your words and ticks the phrases you use.'), h('button', { class: 'btn line', onclick: () => pipStart(d) }, ic('mic'), 'Practise aloud'));
+    const pace = P.secs > 14 && heardAll().trim() ? Math.round(heardAll().trim().split(' ').length / P.secs * 60) : 0, typed = P.err && P.on;
+    const why = { demo: 'The microphone works only on the phone page. Here you can type what you would say, and Pip reacts.', none: 'This browser cannot listen by itself. Tap the field and speak with the microphone of your keyboard, or type.', denied: 'The microphone is not allowed for this page. Allow it in the browser, or tap the field and use the microphone of your keyboard.', fail: 'Pip cannot hear you right now. Tap the field and use the microphone of your keyboard, or type.' }[P.err];
+    const node = h('div', { class: 'coach', id: 'pip' },
+      h('div', { class: 'wave', 'aria-hidden': 'true' }, Array.from({ length: 40 }, (_, i) => h('i', { style: `--h:${22 + (i * 37 % 41)}` }))),
+      h('div', { class: 'clock' }, h('b', {}, '0:00'), h('span', { class: 'count note' }), P.on ? h('button', { class: 'btn small red', onclick: () => pipStop() }, 'Stop') : h('button', { class: 'btn small line', onclick: () => pipStart(d) }, 'Again')),
+      d.id === 'room' || d.id === 'face' ? h('div', { class: 'minis' }, d.opts.map(o => h('div', { class: 'mini', svg: pic(d, o) }))) : needs(d).length ? h('div', { class: 'chips' }, needs(d).map(([w]) => h('span', { class: 'chip', 'data-need': w }, w))) : null,
+      h('p', { class: 'pipsay', role: 'status', style: 'font-weight:700' }), h('p', { class: 'said' }),
+      typed ? h('p', { class: 'note' }, why) : null,
+      typed ? h('textarea', { id: 'piptype', 'aria-label': 'Type what you would say', placeholder: 'On the left there is …', oninput: e => { P.typed = e.target.value; pipPaint(); } }) : null,
+      !P.on && pace ? h('p', { class: 'note' }, pace < 85 ? 'You spoke slowly and calmly. Your friend will catch every word.' : pace < 150 ? 'That is a good pace, easy to follow.' : 'That was fast. Take a breath between two sentences.') : null);
+    if (typed) node.querySelector('textarea').value = P.typed;
+    queueMicrotask(pipPaint);
+    return node;
+  }
+
+  /* ---------- screens ---------- */
+  function reset() { pipStop(true); P.d = null; P.secs = 0; Object.assign(ui, { open: false, pick: null, set: [], quiz: {}, fb: [], better: '', sure: false }); }
+  const wa = (label, text, after, cls = 'green') => demo
+    ? h('button', { class: `btn wide ${cls}`, onclick: () => { parent.postMessage({ vpp: 1, from: S.me, text, name: me() }, '*'); if (after) { after(true); render(); } } }, ic('chat'), label)
+    : h('a', { class: `btn wide ${cls}`, href: `https://wa.me/${S.tel}?text=${encodeURIComponent(text)}`, target: matchMedia('(pointer: coarse)').matches ? null : '_blank', rel: 'noopener', onclick: () => { if (after) { after(true); setTimeout(render, 90); } } }, ic('chat'), label);
+
+  function secret(d) {
+    const g = d.id;
+    if (g === 'room') return [h('div', { svg: A.room(d.opts[d.ans]), role: 'img', 'aria-label': 'Your room' })];
+    if (g === 'face') return [h('p', { class: 'lab' }, `You met this person ${d.where}`), h('div', { class: 'face', svg: pic(d, d.opts[d.ans]), role: 'img', 'aria-label': 'The person you met' })];
+    if (g === 'feel') return [h('p', { class: 'lab' }, 'Your secret feeling'), h('p', { class: 'word' }, d.feeling), h('p', { class: 'lab' }, 'Your line'), h('p', { class: 'quote' }, `“${d.line}”`)];
+    if (g === 'lie') return [h('p', { class: 'lab' }, 'Tell something about'), h('ul', { class: 'trio' }, d.opts.map((t, i) => h('li', {}, h('b', {}, i + 1), h('span', {}, t), i === d.ans ? h('span', { class: 'flag' }, 'the lie') : h('span'))))];
+    if (g === 'map') return [h('div', { svg: A.town({ blocks: d.blocks, way: d.way }, { route: true, mark: { [d.ans]: 'yes' } }) })];
+    if (g === 'taboo') return [h('p', { class: 'lab' }, 'Your word'), h('p', { class: 'word', 'data-ban': d.opts[d.ans] }, d.opts[d.ans]), h('p', { class: 'lab' }, 'Forbidden'), h('ul', { class: 'ban' }, d.ban.map(w => h('li', { 'data-ban': w }, w)))];
+    if (g === 'goal') return [h('p', { class: 'lab' }, d.scene), h('p', {}, d.role), h('p', { class: 'lab' }, 'Your secret plan'), h('p', { class: 'quote' }, d.opts[d.ans])];
+    if (g === 'hide') return [h('p', { class: 'lab' }, 'Talk about'), h('p', { class: 'quote' }, d.topic), h('p', { class: 'lab' }, 'Hide these words'), h('p', { class: 'word', style: 'font-size:31px;line-height:1.15' }, d.words.join(', '))];
+    if (g === 'note') return [h('p', { class: 'lab' }, `You are ${d.from}. It is about ${d.about}.`), h('dl', { class: 'facts' }, d.slots.map(s => [h('dt', {}, s.lab), h('dd', {}, s.v)]))];
+    return [h('p', { class: 'lab' }, 'You sell'), h('p', { class: 'word' }, d.item)];
+  }
+
+  function sayView(n) {
+    const d = deal(n, S.me), m = R(S.me, n), f = friend(), can = !m.s && !m.d && !R(1 - S.me, n).s && !R(1 - S.me, n).d && (S.vars[n] || 0) < 3;
+    const text = `🏓 Round ${n}: ${NAME[d.id]}\n${d.id === 'goal' ? 'Let’s play the scene here. When we are done, guess my plan:' : 'Listen to my voice message, then answer here:'}\n${linkFor('s', n)}`;
+    return h('section', { class: 'bubble say', role: 'tabpanel' },
+      h('div', { class: 'head' }, h('p', { class: 'kick' }, `Round ${n}, your secret card`), h('h2', {}, NAME[d.id]), h('p', {}, RULE[d.id](d, f))),
+      ui.open ? h('div', { class: 'secret turn' }, secret(d)) : h('button', { class: 'cover', id: 'cover', onclick: () => { ui.open = true; tock(560); render(); } }, h('b', {}, 'Turn your card'), h('span', {}, `Don’t show it to ${f}`)),
+      ui.open && d.twist ? h('p', { class: 'twist' }, h('b', {}, 'Extra: '), d.twist) : null,
+      ui.open ? h('div', { class: 'part' }, h('h3', {}, 'Try to use these'), h('div', { class: 'chips' }, d.phrases.map(p => h('button', { class: 'chip', 'data-phrase': p, title: 'Hear it', onclick: () => talk(p) }, p))), canTalk ? h('p', { class: 'note' }, 'Tap one to hear it.') : null) : null,
+      ui.open ? pipView(d) : null,
+      ui.open ? h('div', { class: 'part' }, h('h3', {}, m.s ? 'Sent' : `Ready? Send it to ${f}`),
+        wa(m.s ? 'Send the link again' : 'Open WhatsApp', text, () => { pipStop(true); const first = !m.s; R(S.me, n).s = 1; ui.banner = null; mark(); if (first) { ui.ball = 'fly'; tock(880); } }),
+        h('p', { class: 'note' }, demo ? `Here the message arrives on ${f}’s phone.` : `WhatsApp opens with the link. Send it, then hold the microphone in the chat and record your voice message.`)) : null,
+      can ? h('button', { class: 'link', onclick: () => { S.vars[n] = (S.vars[n] || 0) + 1; save(); reset(); render(); } }, 'Play a different game in this round') : null);
+  }
+
+  const cols = l => Math.max(...l.flatMap(o => o.split(' ')).map(w => w.length)) > 10 ? 2 : 3;
+  function board(d, x, act, ended) {
+    const tried = x.t || [], cls = i => ended && i === d.ans ? ' yes' : tried.includes(i) ? ' no' : '';
+    if (d.id === 'map') {
+      const mk = {}; tried.forEach(i => { mk[i] = 'no'; }); if (ended) mk[d.ans] = 'yes';
+      const w = h('div', { svg: A.town({ blocks: d.blocks, way: d.way }, { tap: !ended, route: ended, mark: mk }) });
+      if (!ended) { const go = e => { const g = e.target.closest('.blk'); if (g && !tried.includes(+g.dataset.k)) act(+g.dataset.k); }; w.addEventListener('click', go); w.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } }); }
+      return w;
+    }
+    if (d.kind === 'one') {
+      const p = d.id === 'room' || d.id === 'face', k = d.id === 'room' ? 2 : d.id === 'face' ? 3 : d.id === 'taboo' ? cols(d.opts) : d.id === 'feel' ? 2 : 1;
+      return h('div', { class: 'opts', style: `--k:${k}` }, d.opts.map((o, i) => h('button', { class: `opt${p ? ' pic' : k === 1 ? ' long' : ''}${cls(i)}`, disabled: ended || tried.includes(i), 'aria-label': p ? `${d.id === 'room' ? 'Room' : 'Face'} ${i + 1}` : null, svg: p ? pic(d, o) + `<span>${i + 1}</span>` : null, onclick: () => act(i) }, p ? null : d.id === 'lie' ? `${i + 1}. ${o}` : o)));
+    }
+    if (d.kind === 'three') return h('div', { class: 'part' }, h('div', { class: 'opts', style: `--k:${cols(d.opts)}` }, d.opts.map((o, i) => { const on = ended ? (x.t || []).includes(i) : ui.set.includes(i); return h('button', { class: 'opt' + (ended && d.ans.includes(i) ? ' yes' : ended && on ? ' no' : ''), 'aria-pressed': String(on), disabled: ended, onclick: () => { ui.set = on ? ui.set.filter(q => q !== i) : ui.set.length < 3 ? [...ui.set, i] : ui.set; tock(620); render(); } }, o); })), ended ? null : h('button', { class: 'btn blue wide', disabled: ui.set.length !== 3, onclick: () => act(ui.set) }, ui.set.length === 3 ? 'Check my three words' : `Choose ${3 - ui.set.length} more`));
+    if (d.kind === 'quiz') { const a = ended ? x.t || [] : ui.quiz, full = d.slots.every((_, i) => a[i] != null); return h('div', { class: 'quiz' }, d.slots.map((s, i) => h('fieldset', {}, h('legend', {}, s.q), h('div', { class: 'opts', style: `--k:${s.o.every(o => o.length < 11) ? 3 : 1}` }, s.o.map((o, j) => h('button', { class: 'opt' + (ended && o === s.v ? ' yes' : ended && a[i] === j ? ' no' : ''), style: 'min-height:46px', 'aria-pressed': String(a[i] === j), disabled: ended, onclick: () => { ui.quiz = { ...ui.quiz, [i]: j }; tock(620); render(); } }, o))))), ended ? null : h('button', { class: 'btn blue wide', disabled: !full, onclick: () => act(d.slots.map((_, i) => ui.quiz[i])) }, full ? 'Check my answers' : 'Answer all four')); }
+    const st = ended ? x.t : ui.pick; return h('div', { class: 'part' }, h('div', { class: 'stars', role: 'group', 'aria-label': 'Stars' }, [1, 2, 3, 4, 5].map(k => h('button', { class: 'star' + (st >= k ? ' on' : ''), svg: ICON.star, disabled: ended, 'aria-label': `${k} of 5 stars`, onclick: () => { ui.pick = k; tock(500 + k * 90); render(); } }))), ended ? null : h('button', { class: 'btn blue wide', disabled: !ui.pick, onclick: () => act(ui.pick) }, ui.pick ? `Give ${ui.pick} star${ui.pick > 1 ? 's' : ''}` : 'Tap the stars'));
+  }
+  function judge(d, x, pick) { /* returns true when the turn is over */
+    if (d.kind === 'one') { x.t = [...(x.t || []), pick]; if (pick === d.ans) { x.d = 1; x.p = x.t.length === 1 ? 2 : 1; x.k = x.t.length === 1 ? 'right on the first try' : 'right on the second try'; } else if (x.t.length >= d.tries) { x.d = 1; x.p = 0; x.k = 'not this time'; } }
+    if (d.kind === 'three') { const n = pick.filter(i => d.ans.includes(i)).length; Object.assign(x, { t: pick, d: 1, p: n === 3 ? 2 : n === 2 ? 1 : 0, k: `${n} of 3 words` }); }
+    if (d.kind === 'quiz') { const n = d.slots.filter((s, i) => s.o[pick[i]] === s.v).length; Object.assign(x, { t: pick, d: 1, p: n === 4 ? 2 : n === 3 ? 1 : 0, k: `${n} of 4 details` }); }
+    if (d.kind === 'stars') Object.assign(x, { t: pick, d: 1, p: pick >= 4 ? 2 : pick === 3 ? 1 : 0, k: `${pick} of 5 stars` });
+    return !!x.d;
+  }
+  function truth(d, f) {
+    return { room: () => `It was room ${d.ans + 1}.`, face: () => `It was face ${d.ans + 1}.`, feel: () => `${f} was ${d.feeling}.`, lie: () => `The lie was number ${d.ans + 1}: ${d.opts[d.ans]}.`, map: () => `The way ends at the ${d.opts[d.ans]}.`, taboo: () => `The word was “${d.opts[d.ans]}”. Forbidden were ${d.ban.join(', ')}.`, goal: () => `The plan was to ${d.opts[d.ans]}.`, hide: () => `The words were ${d.words.join(', ')}.`, note: () => 'The right details are green.', sell: () => `${f} was selling ${d.item}.` }[d.id]();
+  }
+  function outcome(d, x, f, team) {
+    const good = x.p > 0;
+    return h('div', { class: 'result' + (good ? '' : ' miss'), role: 'status' }, h('h3', {}, d.kind === 'stars' ? (good ? 'Sold!' : 'No deal.') : x.p === 2 ? 'Right!' : good ? (d.kind === 'one' ? 'Right on the second try!' : 'Almost all of it!') : 'Not this time.'), h('p', {}, truth(d, f)), team ? h('p', { class: 'pts' }, good ? `+${x.p} for your team` : 'No points, but the next round comes.') : null,
+      d.say ? h('div', { class: 'model' }, h('b', {}, 'One way to say it'), h('p', {}, d.say), canTalk ? h('button', { class: 'btn line small', style: 'justify-self:start', onclick: () => talk(d.say) }, ic('play'), 'Hear it') : null) : null);
+  }
+
+  const FB = ['Very clear!', 'You made me laugh', 'A bit slower next time', 'I learned a new word', 'Great phrases!', 'More details, please'];
+  function hearView(n) {
+    const f = friend(), d = deal(n, 1 - S.me), x = R(S.me, n), ended = !!x.d;
+    const act = pick => { const over = judge(d, x, pick); if (over) { ui.banner = null; mark(); ui.ball = 'fly'; if (x.p) { tune(true); bounce(); } else tune(false); } else { tune(false); ui.shake = true; } save(); render(); };
+    const msg = () => `🏓 Round ${n}: ${NAME[d.id]}\n${x.p ? '✅' : '🙈'} ${(x.k || 'done').replace(/^./, c => c.toUpperCase())}${x.p ? `, +${x.p} for us` : ''}. We have ${points()} points.${ui.fb.length ? '\n' + ui.fb.join(' · ') : ''}${ui.better.trim() ? `\n✏️ I would say: ${ui.better.trim()}` : ''}\n${linkFor('g', n)}`;
+    const send = () => wa(x.r ? 'Send the result again' : `Send ${f} the result`, msg(), () => { const first = !x.r; x.r = 1; save(); if (first) { ui.ball = 'fly'; tock(880); } });
+    const node = h('section', { class: 'bubble hear' + (ui.shake ? ' shake' : ''), role: 'tabpanel' },
+      h('div', { class: 'head' }, h('p', { class: 'kick' }, `Round ${n}, ${f}’s card`), h('h2', {}, ASK[d.id](f)), ended ? null : h('p', {}, x.t && x.t.length ? 'Not that one. Listen again and try once more.' : HOW[d.id](d))),
+      ended ? outcome(d, x, f, true) : null, board(d, x, act, ended),
+      ended ? h('div', { class: 'part' }, h('h3', {}, `A word for ${f}`), h('div', { class: 'chips' }, FB.map(t => h('button', { class: 'chip', 'aria-pressed': String(ui.fb.includes(t)), onclick: () => { ui.fb = ui.fb.includes(t) ? ui.fb.filter(q => q !== t) : [...ui.fb, t].slice(-2); render(); } }, t))),
+        h('label', { for: 'better' }, h('span', {}, 'One sentence, said better ', h('small', {}, '(if you like)')), h('input', { type: 'text', id: 'better', maxlength: 160, placeholder: 'You said …, I would say …', value: ui.better, oninput: e => { ui.better = e.target.value; const a = document.querySelector('.sendbox'); if (a) a.replaceChildren(send()); } })), h('div', { class: 'sendbox' }, send())) : null);
+    ui.shake = false; return node;
+  }
+
+  function call(n) {
+    const m = R(S.me, n), o = R(1 - S.me, n), f = friend();
+    if (!m.s) return [0, m.d ? 'Your answer is in. Now turn your card and speak.' : o.s ? `${f} has spoken. Listen and answer, or speak first.` : 'Your serve! Turn your card and speak.'];
+    if (!m.d) return o.s ? [0, `${f} has spoken. Listen and answer.`] : [1, `Now it’s ${f}’s turn to speak. Voice message there? Tap “You listen”.`];
+    if (!m.r) return [0, `Send ${f} the result.`];
+    if (!o.d) return [1, `${f} has to answer now. You can already start the next round.`];
+    return [.5, `Round ${n} is complete: ${m.p + o.p} of 4 points.`];
+  }
+  function gameView() {
+    const n = S.cur, m = R(S.me, n), o = R(1 - S.me, n), [side, say] = call(n), f = friend(), k = streak();
+    const word = x => [x.s ? h('i', {}, 'spoke') : 'not spoken yet', h('br'), x.d ? h('i', {}, `answered, +${x.p}`) : 'no answer yet'];
+    const tab = (id, label, icon) => h('button', { class: `tab ${id}`, role: 'tab', id: 'tab-' + id, 'aria-selected': String(ui.tab === id), onclick: () => { ui.tab = id; tock(520); render(); } }, ic(icon), label);
+    return [
+      h('div', { class: 'table', 'aria-hidden': 'true' }, h('div', { class: 'half me' }, h('b', {}, me()), h('span', {}, word(m))), h('div', { class: 'half fr' }, h('b', {}, f), h('span', {}, word(o))), h('div', { class: `ball${side === 1 ? ' far' : side ? ' mid' : ''}${ui.ball ? ' fly' : ''}` })),
+      h('p', { class: 'call', 'aria-live': 'polite', hidden: !!(ui.banner && ui.banner.quiet) }, say),
+      m.s && m.d ? h('button', { class: 'btn wide', id: 'next', onclick: () => { S.cur = n + 1; ui.tab = 'say'; ui.banner = null; reset(); save(); tock(760); render(true); } }, `Round ${n + 1}: ${NAME[gameOf(n + 1)]}`) : null,
+      h('div', { class: 'tabs', role: 'tablist' }, tab('say', 'You speak', 'mic'), tab('hear', 'You listen', 'ear')),
+      ui.tab === 'say' ? sayView(n) : hearView(n),
+      h('section', { class: 'panel' }, h('h3', {}, 'Play a quick one alone'), h('p', { class: 'note' }, `${f} is busy? Pip talks, you find the answer. There is always a new one.`), h('button', { class: 'btn line', onclick: soloNew }, ic('play'), 'Listen to Pip')),
+      logView(k), setView()
+    ];
+  }
+  function logView(k) {
+    const top = Math.max(S.cur, ...S.res.flatMap(r => Object.keys(r).filter(n => r[n].s || r[n].d).map(Number)));
+    const cell = x => x.d ? `+${x.p}` : x.s ? 'spoke' : '–';
+    return h('details', { class: 'panel', id: 'log' }, h('summary', {}, `Your rounds: ${points()} points${k > 1 ? `, ${k} days in a row` : ''}`), h('div', {}, h('ol', { class: 'log' }, Array.from({ length: top }, (_, i) => top - i).map(n => h('li', {}, h('b', {}, n), h('button', { onclick: () => { S.cur = n; ui.tab = 'say'; ui.banner = null; reset(); save(); render(true); } }, NAME[gameOf(n)]), h('small', {}, `${me()} ${cell(R(S.me, n))}`, h('br'), `${friend()} ${cell(R(1 - S.me, n))}`))))));
+  }
+  const tel = s => { let q = String(s).replace(/\D/g, ''); if (/^0\d{10}$/.test(q)) q = '9' + q; if (q.startsWith('00')) q = q.slice(2); return q.slice(0, 15); };
+  function setView() {
+    return h('details', { class: 'panel', id: 'set' }, h('summary', {}, 'Settings and help'), h('div', {},
+      steps(), demo ? null : h('label', { for: 'tel' }, h('span', {}, `${friend()}’s WhatsApp number `, h('small', {}, '(if you like: it opens the right chat, and it stays on this phone)')), h('input', { type: 'tel', id: 'tel', autocomplete: 'off', placeholder: '+90 5…', value: S.tel ? '+' + S.tel : '', onchange: e => { S.tel = tel(e.target.value); save(); render(); } })),
+      h('div', { class: 'row' }, h('button', { class: 'btn small line', onclick: () => { S.snd = !S.snd; save(); tock(700); render(); } }, S.snd ? 'Turn the sounds off' : 'Turn the sounds on'), demo ? null : wa('Send the invitation again', invite(), null, 'line small')),
+      ui.sure ? h('div', { class: 'part' }, h('p', {}, 'All rounds and points on this phone will be deleted.'), h('div', { class: 'row' }, h('button', { class: 'btn small red', onclick: () => { const s = S.snd; S = fresh(); S.snd = s; if (demo) Object.assign(S, { pair: 'd' + String(Date.now()).slice(-5), me: demo.side, names: demo.names }); save(); reset(); ui.banner = null; ui.tab = 'say'; if (demo) parent.postMessage({ vpp: 1, reset: S.pair, from: S.me }, '*'); render(true); } }, 'Delete and start again'), h('button', { class: 'btn small line', onclick: () => { ui.sure = false; render(); } }, 'Keep them'))) : h('button', { class: 'link', onclick: () => { ui.sure = true; render(); } }, 'Start a new game')));
+  }
+  const steps = () => h('ol', { class: 'steps' }, [['Turn your secret card and talk about it in a WhatsApp voice message. One minute is enough.'], [`${friend() === 'your friend' ? 'Your friend' : friend()} listens and taps the answer. The page knows at once if it is right.`], ['Then you swap: your friend talks and you answer. Every right answer gives points to both of you, because you are one team.']].map((t, i) => h('li', {}, h('b', {}, i + 1), h('p', {}, t))));
+  const invite = () => `🏓 Let’s play Voice Ping-Pong! One small speaking game a day, with our voice messages. Open this on your phone:\n${linkFor('i', 1)}`;
+
+  function startView() {
+    const go = e => {
+      e.preventDefault(); const a = clean(document.getElementById('n0').value), b = clean(document.getElementById('n1').value); if (!a || !b) return;
+      const r = crypto.getRandomValues(new Uint8Array(6)); Object.assign(S, { pair: [...r].map(x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''), me: 0, names: [a, b], tel: tel(document.getElementById('n2').value) });
+      ui.invite = true; save(); tock(880); render(true);
+    };
+    return [h('div', { class: 'hero' }, h('h1', {}, 'A small speaking game for two friends'), h('p', {}, 'You talk in a voice message. Your friend listens and finds the answer. Ten games, a new card every time.')),
+      h('form', { class: 'panel', onsubmit: go }, h('label', { for: 'n0' }, 'Your name', h('input', { type: 'text', id: 'n0', maxlength: 20, autocomplete: 'given-name', required: true })), h('label', { for: 'n1' }, 'Your friend’s name', h('input', { type: 'text', id: 'n1', maxlength: 20, autocomplete: 'off', required: true })),
+        h('label', { for: 'n2' }, h('span', {}, 'Your friend’s WhatsApp number ', h('small', {}, '(if you like: it opens the right chat, and it stays on this phone)')), h('input', { type: 'tel', id: 'n2', autocomplete: 'off', placeholder: '+90 5…' })), h('button', { class: 'btn red wide', type: 'submit' }, 'Start')),
+      h('section', { class: 'panel' }, h('h3', {}, 'How it works'), steps())];
+  }
+  const inviteView = () => [h('div', { class: 'hero' }, h('h1', {}, `Invite ${friend()}`), h('p', {}, `The link opens the game on ${friend()}’s phone with your names in it. Nobody needs an account.`)),
+    h('section', { class: 'panel' }, wa(`Send ${friend()} the link`, invite(), () => { ui.invited = true; }), h('button', { class: ui.invited ? 'btn red wide' : 'btn line wide', onclick: () => { ui.invite = false; render(true); } }, ui.invited ? 'Start round 1' : 'Later, show me round 1'))];
+  const otherView = () => { const l = ui.other; return [h('section', { class: 'panel' }, h('h2', {}, 'This link belongs to another game'), h('p', {}, `It is a game between ${l.names[0]} and ${l.names[1]}. On this phone you play with ${friend()}, and you have ${points()} points.`), h('button', { class: 'btn wide', onclick: () => { ui.other = null; render(); } }, `Stay with ${friend()}`), h('button', { class: 'btn line wide', onclick: () => { ui.other = null; const s = S.snd; S = fresh(); S.snd = s; takeLink(l); } }, 'Open the other game and delete this one'))]; };
+
+  /* ---------- alone with Pip ---------- */
+  function soloNew() {
+    pipStop(true); const r = rng(String(Math.random()) + Date.now()), last = ui.solo && ui.solo.d.id, id = r.pick(['room', 'map', 'face', 'note'].filter(x => x !== last)), L = Math.min(3, 1 + Math.floor(S.solo.run / 3));
+    ui.solo = { d: Object.assign(MAKE[id](r, { L, who: 0, i: r.int(500) }), { id }), x: {}, played: 0 }; ui.quiz = {}; ui.set = []; tock(760); render(true);
+  }
+  function soloView() {
+    const { d, x } = ui.solo, ended = !!x.d, back = () => { if (canTalk) speechSynthesis.cancel(); ui.solo = null; ui.quiz = {}; ui.set = []; render(true); };
+    const act = p => { if (judge(d, x, p)) { if (x.p) { S.solo.ok++; S.solo.run++; tune(true); bounce(); } else { S.solo.run = 0; tune(false); } save(); } else { tune(false); ui.shake = true; } render(); };
+    const node = h('section', { class: 'bubble hear' + (ui.shake ? ' shake' : '') }, h('div', { class: 'head' }, h('p', { class: 'kick' }, 'Alone with Pip'), h('h2', {}, ASK[d.id]('Pip')), ended ? null : h('p', {}, x.t && x.t.length ? 'Not that one. Listen again and try once more.' : 'Listen as often as you like, then answer.')),
+      canTalk ? h('button', { class: 'btn blue wide', onclick: () => { ui.solo.played++; talk(d.say); } }, ic('play'), ui.solo.played ? 'Play again' : 'Play Pip’s message') : h('p', { class: 'quote' }, d.say), ended ? outcome(d, x, 'Pip', false) : null, board(d, x, act, ended), ended ? h('button', { class: 'btn wide', onclick: soloNew }, 'One more') : null);
+    ui.shake = false;
+    return [h('p', { class: 'call' }, S.solo.run > 1 ? `${S.solo.run} right in a row. It gets harder now.` : `You have found ${S.solo.ok} so far.`), node, h('button', { class: 'btn line wide', onclick: back }, `Back to ${friend()}`)];
+  }
+
+  /* ---------- draw ---------- */
+  function render(top) {
+    const y = scrollY, id = document.activeElement && document.activeElement.id, open = [...document.querySelectorAll('details[open]')].map(e => e.id), pos = document.activeElement && document.activeElement.selectionStart;
+    const start = !S.pair, main = start ? startView() : ui.other ? otherView() : ui.invite ? inviteView() : ui.solo ? soloView() : gameView();
+    app.replaceChildren(h('div', { class: 'wrap' }, h('header', { class: 'top' }, h('div', { class: 'brand' }, ic('brand'), 'Voice Ping-Pong'), start ? null : h('div', { class: 'score' }, h('b', {}, points()), 'points')),
+      ui.banner && !ui.solo ? h('div', { class: 'banner', role: 'status' }, h('b', {}, ui.banner.t), h('span', {}, ui.banner.s), ui.banner.play ? h('button', { class: 'btn small', style: 'background:var(--bg);color:var(--ink);justify-self:start', onclick: () => talk(ui.banner.play) }, ic('play'), 'Play the voice message') : null) : null, main));
+    open.forEach(k => { const e = document.getElementById(k); if (e) e.open = true; });
+    if (top) { scrollTo(0, 0); if (!ui.keep) document.querySelectorAll('canvas.balls').forEach(c => c.remove()); ui.keep = false; } else scrollTo(0, y);
+    if (id && !top) { const e = document.getElementById(id); if (e) { e.focus({ preventScroll: true }); if (pos != null && e.setSelectionRange) try { e.setSelectionRange(pos, pos); } catch (q) { /* not a text field */ } } }
+    ui.ball = '';
+  }
+  function fromAddress() { const l = readLink(location.hash); if (location.hash.length > 1) history.replaceState(null, '', location.pathname + location.search); if (l) takeLink(l); return !!l; }
+  addEventListener('hashchange', () => { if (location.hash.length > 1) fromAddress(); });
+  addEventListener('message', e => {
+    if (!demo || e.source !== parent || !e.data || !e.data.vpp) return;
+    if ('theme' in e.data) { if (e.data.theme) document.documentElement.dataset.theme = e.data.theme; else delete document.documentElement.dataset.theme; return; }
+    if (e.data.reset) { S = fresh(); Object.assign(S, { pair: e.data.reset, me: demo.side, names: demo.names }); save(); reset(); ui.banner = null; ui.tab = 'say'; return render(true); }
+    const l = readLink(e.data.text); if (!l) return; takeLink(l);
+    if (l.kind === 's' && ui.banner) { const d = deal(l.n, l.from); ui.banner.play = d.say || null; ui.banner.s = d.say ? 'This is how it could sound. Play it, then answer below.' : 'Imagine the voice message, then answer below.'; render(true); }
+  });
+  if (canTalk) speechSynthesis.getVoices();
+  window.VPP = { deal, state: () => S, readLink, linkFor, gameOf, facts, norm };
+  if (!fromAddress()) render();
+})();
+</script>
+</body>
+</html>
