@@ -618,12 +618,14 @@ window.VPP_ART = (() => {
 
   /* ---------- memory (this phone only) ---------- */
   const fresh = () => ({ v: 1, pair: '', me: 0, names: ['', ''], tel: '', cur: 1, vars: {}, res: [{}, {}], days: [], snd: true, solo: { ok: 0, run: 0 } });
-  let S = fresh();
-  try { const o = JSON.parse(localStorage.getItem(STORE)); if (o && o.v === 1) S = Object.assign(fresh(), o); } catch (e) { /* private window: play without memory */ }
-  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* same */ } };
+  let S = fresh(), seen = null; /* seen: what this tab has read or written last */
+  const load = () => { try { const t = localStorage.getItem(STORE), o = JSON.parse(t); if (!o || o.v !== 1) return false; S = Object.assign(fresh(), o); seen = t; return true; } catch (e) { return false; /* private window: play without memory */ } };
+  const save = () => { try { const t = JSON.stringify(S); localStorage.setItem(STORE, t); seen = t; } catch (e) { /* same */ } };
+  load();
   if (demo && !S.pair) Object.assign(S, { pair: 'demo27', me: demo.side, names: demo.names });
-  const ui = { tab: 'say', open: false, pick: null, set: [], quiz: {}, fb: [], better: '', banner: null, other: null, solo: null, sure: false, ball: '', shake: false };
+  const ui = { tab: 'say', open: false, pick: null, set: [], quiz: {}, fb: [], better: '', banner: null, who: null, other: null, solo: null, sure: false, ball: '', shake: false };
   const R = (role, n) => S.res[role][n] || (S.res[role][n] = {});
+  const peek = (role, n) => S.res[role][n] || {};
   const me = () => S.names[S.me] || 'You', friend = () => S.names[1 - S.me] || 'your friend';
   const points = () => S.res.reduce((t, r) => t + Object.values(r).reduce((q, x) => q + (x.d ? x.p : 0), 0), 0);
   function streak() {
@@ -640,21 +642,47 @@ window.VPP_ART = (() => {
   const dec = s => { try { s = String(s).trim().replace(/[\s\S]*#/, ''); if (!s.endsWith('z')) return null; return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.slice(0, -1).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); } catch (e) { return null; } };
   function pack(role) { const r = S.res[role], top = Math.max(0, ...Object.keys(r).filter(n => r[n].s || r[n].d).map(Number)); let o = ''; for (let n = 1; n <= top; n++) { const x = r[n] || {}; o += x.d ? (x.s ? 'abc' : '012')[x.p] : x.s ? 's' : '-'; } return o; }
   function merge(role, str) { [...str].forEach((c, k) => { if (c === '-') return; const x = R(role, k + 1), p = '012abc'.indexOf(c); if ('sabc'.includes(c)) x.s = 1; if (p >= 0 && !x.d) { x.d = 1; x.p = p % 3; } }); }
-  const packVars = () => Object.entries(S.vars).filter(([, v]) => v).map(([n, v]) => n + '.' + v).join('_');
-  const linkFor = (kind, n) => HOME + '#' + enc([1, S.pair, S.me, S.names[0], S.names[1], n, kind, packVars(), pack(0), pack(1)]);
+  const cardVar = (n, who) => peek(who, n).v ?? S.vars[n] ?? 0; /* which game of the round this card was spoken under */
+  const packVars = (kind, n) => Object.entries(kind === 's' ? { ...S.vars, [n]: cardVar(n, S.me) } : S.vars).filter(([, v]) => v).map(([k, v]) => k + '.' + v).join('_');
+  const linkFor = (kind, n) => HOME + '#' + enc([1, S.pair, S.me, S.names[0], S.names[1], n, kind, packVars(kind, n), pack(0), pack(1)]);
   function readLink(hash) {
     const a = dec(hash);
     if (!Array.isArray(a) || a[0] !== 1 || !/^[a-z0-9]{6}$/.test(a[1]) || ![0, 1].includes(a[2]) || !Number.isInteger(a[5]) || a[5] < 1 || a[5] > 999 || !['i', 's', 'g'].includes(a[6]) || !/^[-s0-2a-c]{0,999}$/.test(a[8]) || !/^[-s0-2a-c]{0,999}$/.test(a[9]) || !/^[\d._]*$/.test(a[7])) return null;
     return { pair: a[1], from: a[2], names: [clean(a[3]), clean(a[4])], n: a[5], kind: a[6], vars: a[7], res: [a[8], a[9]] };
   }
+  function learn(l) { /* everything the link knows: the results of both, and which rounds play another game */
+    const v = Object.fromEntries(l.vars.split('_').filter(Boolean).map(q => q.split('.').map(Number)).filter(([n, x]) => n > 0 && n < 1000 && x > 0 && x < 10));
+    const silent = n => [0, 1].every(w => !peek(w, n).s && !peek(w, n).d);
+    for (const n in v) if (silent(n)) S.vars[n] = v[n];
+    if (silent(l.n)) S.vars[l.n] = v[l.n] || 0;
+    if (l.kind === 's') R(l.from, l.n).v = v[l.n] || 0;
+    merge(0, l.res[0]); merge(1, l.res[1]);
+  }
+  const nextTab = n => { const m = peek(S.me, n); return (m.d || peek(1 - S.me, n).s) && !m.r ? 'hear' : 'say'; };
+  function sit(l, side) { /* the person has said who they are */
+    ui.who = null; dropHash();
+    if (S.pair !== l.pair) S = Object.assign(fresh(), { snd: S.snd, pair: l.pair, me: side, names: l.names });
+    else if (S.me !== side) return swap(l);
+    if (side !== l.from) return takeLink(l);
+    learn(l); S.cur = l.n; reset(); ui.tab = nextTab(l.n);
+    ui.banner = l.kind === 'i' ? { t: `Hello ${me()}!`, s: `This link is for ${friend()}. You can already turn your card and start.` } : { t: `Hello ${me()}!`, s: 'Your rounds are here again.' };
+    save(); render(true);
+  }
+  function swap(l) { /* the phone had the wrong name. Under a wrong name no link of the friend ever opened, so the marks made there do not count */
+    if (!Object.values(S.res[1 - S.me]).some(x => x.s || x.d)) { S.res = [{}, {}]; S.vars = {}; }
+    S.me = 1 - S.me; S.tel = ''; reset(); ui.banner = null; ui.tab = nextTab(S.cur); save();
+    if (l) takeLink(l); else render(true);
+  }
   function takeLink(l) {
-    if (!S.pair) { const keep = S.snd; S = fresh(); S.snd = keep; S.pair = l.pair; S.me = 1 - l.from; S.names = l.names; }
-    if (S.pair !== l.pair) { ui.other = l; return render(); }
-    if (l.from === S.me) { ui.banner = { t: 'This is your own link.', s: `Send it to ${friend()}. It opens your card there.` }; return render(); }
+    if (!S.pair) { ui.who = l; return render(true); }
+    if (S.pair !== l.pair) { ui.other = l; return render(true); }
+    if (l.from === S.me) {
+      const mine = l.kind === 'i' || (l.kind === 's' ? peek(S.me, l.n).s : peek(S.me, l.n).d); /* a phone knows the turns it has sent */
+      if (!mine) { ui.who = l; return render(true); }
+      ui.banner = { t: `This link is for ${friend()}.`, s: `You are ${me()} on this phone. Your link opens on ${friend()}’s phone.`, swap: l }; return render(true);
+    }
     const had = R(l.from, l.n).d;
-    merge(l.from, l.res[l.from]); merge(S.me, l.res[S.me]);
-    l.vars.split('_').filter(Boolean).forEach(q => { const [n, v] = q.split('.').map(Number); if (n > 0 && n < 1000 && v > 0 && v < 10) S.vars[n] = v; });
-    S.cur = l.n; reset();
+    learn(l); S.cur = l.n; reset();
     const m = R(S.me, l.n), f = R(l.from, l.n);
     if (l.kind === 's') f.s = 1;
     if (l.kind === 's') { ui.tab = 'hear'; ui.banner = m.d ? null : { quiet: true, t: `${friend()} has spoken.`, s: 'Play the voice message in WhatsApp, then answer here.' }; }
@@ -692,7 +720,7 @@ window.VPP_ART = (() => {
     if (c > 0) { const end = order(c - 1).slice(-3); for (let k = 0; k < 60; k++) { list = rng([S.pair, 'order', c, k].join('|')).shuffle(IDS); if (!list.slice(0, 3).some(g => end.includes(g))) break; } }
     return orders[key] = list;
   }
-  const gameOf = n => order(Math.floor((n - 1) / 10))[((n - 1) % 10 + (S.vars[n] || 0) * 3) % 10];
+  const gameOf = (n, v = S.vars[n] || 0) => order(Math.floor((n - 1) / 10))[((n - 1) % 10 + v * 3) % 10];
   const nth = (tag, who, list, i) => { const o = rng([S.pair, tag, who].join('|')).shuffle(list); return o[((i % o.length) + o.length) % o.length]; };
   function variants(r, target, keys, vals, n, lo, hi, tidy) {
     const sig = a => keys.map(k => a[k]).join(), seen = new Set([sig(target)]), list = [target];
@@ -731,7 +759,7 @@ window.VPP_ART = (() => {
   };
   const box = {};
   function deal(n, who) {
-    const v = S.vars[n] || 0, id = gameOf(n), key = [S.pair, n, v, who].join('|');
+    const v = cardVar(n, who), id = gameOf(n, v), key = [S.pair, n, v, who].join('|');
     if (box[key]) return box[key];
     const c = Math.floor((n - 1) / 10), r = rng(key + '|' + id), d = MAKE[id](r, { L: levelOf(n), who, i: v ? -(c * 2 + v) : c });
     const p = D.phrases[id];
@@ -896,8 +924,8 @@ window.VPP_ART = (() => {
       ui.open ? h('div', { class: 'part' }, h('h3', {}, 'Try to use these'), h('div', { class: 'chips' }, d.phrases.map(p => h('button', { class: 'chip', 'data-phrase': p, title: 'Hear it', onclick: () => talk(p) }, p))), canTalk ? h('p', { class: 'note' }, 'Tap one to hear it.') : null) : null,
       ui.open ? pipView(d) : null,
       ui.open ? h('div', { class: 'part' }, h('h3', {}, m.s ? 'Sent' : `Ready? Send it to ${f}`),
-        wa(m.s ? 'Send the link again' : 'Open WhatsApp', text, () => { pipStop(true); const first = !m.s; R(S.me, n).s = 1; ui.banner = null; mark(); if (first) { ui.ball = 'fly'; tock(880); } }),
-        h('p', { class: 'note' }, demo ? `Here the message arrives on ${f}’s phone.` : `WhatsApp opens with the link. Send it, then hold the microphone in the chat and record your voice message.`)) : null,
+        wa(m.s ? 'Send the link again' : 'Open WhatsApp', text, () => { pipStop(true); const first = !m.s; m.v = cardVar(n, S.me); m.s = 1; ui.banner = null; mark(); if (first) { ui.ball = 'fly'; tock(880); } }),
+        h('p', { class: 'note' }, demo ? `Here the message arrives on ${f}’s phone.` : `WhatsApp opens with the link. Send it, then hold the microphone in the chat and record your voice message.`), m.s ? stepOn(n) : null) : null,
       can ? h('button', { class: 'link', onclick: () => { S.vars[n] = (S.vars[n] || 0) + 1; save(); reset(); render(); } }, 'Play a different game in this round') : null);
   }
 
@@ -944,15 +972,22 @@ window.VPP_ART = (() => {
       h('div', { class: 'head' }, h('p', { class: 'kick' }, `Round ${n}, ${f}’s card`), h('h2', {}, ASK[d.id](f)), ended ? null : h('p', {}, x.t && x.t.length ? 'Not that one. Listen again and try once more.' : HOW[d.id](d))),
       ended ? outcome(d, x, f, true) : null, board(d, x, act, ended),
       ended ? h('div', { class: 'part' }, h('h3', {}, `A word for ${f}`), h('div', { class: 'chips' }, FB.map(t => h('button', { class: 'chip', 'aria-pressed': String(ui.fb.includes(t)), onclick: () => { ui.fb = ui.fb.includes(t) ? ui.fb.filter(q => q !== t) : [...ui.fb, t].slice(-2); render(); } }, t))),
-        h('label', { for: 'better' }, h('span', {}, 'One sentence, said better ', h('small', {}, '(if you like)')), h('input', { type: 'text', id: 'better', maxlength: 160, placeholder: 'You said …, I would say …', value: ui.better, oninput: e => { ui.better = e.target.value; const a = document.querySelector('.sendbox'); if (a) a.replaceChildren(send()); } })), h('div', { class: 'sendbox' }, send())) : null);
+        h('label', { for: 'better' }, h('span', {}, 'One sentence, said better ', h('small', {}, '(if you like)')), h('input', { type: 'text', id: 'better', maxlength: 160, placeholder: 'You said …, I would say …', value: ui.better, oninput: e => { ui.better = e.target.value; const a = document.querySelector('.sendbox'); if (a) a.replaceChildren(send()); } })), h('div', { class: 'sendbox' }, send()), x.r ? stepOn(n) : null) : null);
     ui.shake = false; return node;
   }
 
+  const nextRound = (n, id) => h('button', { class: 'btn wide', id, onclick: () => { S.cur = n + 1; ui.banner = null; reset(); ui.tab = nextTab(n + 1); save(); tock(760); render(true); } }, `Round ${n + 1}: ${NAME[gameOf(n + 1)]}`);
+  function stepOn(n) { /* after sending: the one thing to do next */
+    const m = R(S.me, n), to = (tab, label, look, icon) => h('button', { class: `btn wide ${look} step`, onclick: () => { ui.tab = tab; tock(520); render(true); } }, ic(icon), label);
+    if (m.s && m.d) return m.r ? nextRound(n) : to('hear', `Now send ${friend()} the result`, 'blue', 'ear');
+    if (m.d) return to('say', 'Now you speak', 'red', 'mic');
+    return R(1 - S.me, n).s ? to('hear', `Now listen to ${friend()}`, 'blue', 'ear') : null;
+  }
   function call(n) {
     const m = R(S.me, n), o = R(1 - S.me, n), f = friend();
-    if (!m.s) return [0, m.d ? 'Your answer is in. Now turn your card and speak.' : o.s ? `${f} has spoken. Listen and answer, or speak first.` : 'Your serve! Turn your card and speak.'];
-    if (!m.d) return o.s ? [0, `${f} has spoken. Listen and answer.`] : [1, `Now it’s ${f}’s turn to speak. Voice message there? Tap “You listen”.`];
-    if (!m.r) return [0, `Send ${f} the result.`];
+    if (m.d && !m.r) return [0, `Your answer is in. Send ${f} the result.`];
+    if (!m.s) return [0, m.d ? 'Now it’s your turn. Turn your card and speak.' : o.s ? `${f} has spoken. Listen and answer, or speak first.` : 'Your serve! Turn your card and speak.'];
+    if (!m.d) return o.s ? [0, `${f} has spoken. Listen and answer.`] : [1, `Now it’s ${f}’s turn to speak. Tap the link that comes with the voice message.`];
     if (!o.d) return [1, `${f} has to answer now. You can already start the next round.`];
     return [.5, `Round ${n} is complete: ${m.p + o.p} of 4 points.`];
   }
@@ -963,7 +998,7 @@ window.VPP_ART = (() => {
     return [
       h('div', { class: 'table', 'aria-hidden': 'true' }, h('div', { class: 'half me' }, h('b', {}, me()), h('span', {}, word(m))), h('div', { class: 'half fr' }, h('b', {}, f), h('span', {}, word(o))), h('div', { class: `ball${side === 1 ? ' far' : side ? ' mid' : ''}${ui.ball ? ' fly' : ''}` })),
       h('p', { class: 'call', 'aria-live': 'polite', hidden: !!(ui.banner && ui.banner.quiet) }, say),
-      m.s && m.d ? h('button', { class: 'btn wide', id: 'next', onclick: () => { S.cur = n + 1; ui.tab = 'say'; ui.banner = null; reset(); save(); tock(760); render(true); } }, `Round ${n + 1}: ${NAME[gameOf(n + 1)]}`) : null,
+      m.s && m.d ? nextRound(n, 'next') : null,
       h('div', { class: 'tabs', role: 'tablist' }, tab('say', 'You speak', 'mic'), tab('hear', 'You listen', 'ear')),
       ui.tab === 'say' ? sayView(n) : hearView(n),
       h('section', { class: 'panel' }, h('h3', {}, 'Play a quick one alone'), h('p', { class: 'note' }, `${f} is busy? Pip talks, you find the answer. There is always a new one.`), h('button', { class: 'btn line', onclick: soloNew }, ic('play'), 'Listen to Pip')),
@@ -973,13 +1008,14 @@ window.VPP_ART = (() => {
   function logView(k) {
     const top = Math.max(S.cur, ...S.res.flatMap(r => Object.keys(r).filter(n => r[n].s || r[n].d).map(Number)));
     const cell = x => x.d ? `+${x.p}` : x.s ? 'spoke' : '–';
-    return h('details', { class: 'panel', id: 'log' }, h('summary', {}, `Your rounds: ${points()} points${k > 1 ? `, ${k} days in a row` : ''}`), h('div', {}, h('ol', { class: 'log' }, Array.from({ length: top }, (_, i) => top - i).map(n => h('li', {}, h('b', {}, n), h('button', { onclick: () => { S.cur = n; ui.tab = 'say'; ui.banner = null; reset(); save(); render(true); } }, NAME[gameOf(n)]), h('small', {}, `${me()} ${cell(R(S.me, n))}`, h('br'), `${friend()} ${cell(R(1 - S.me, n))}`))))));
+    return h('details', { class: 'panel', id: 'log' }, h('summary', {}, `Your rounds: ${points()} points${k > 1 ? `, ${k} days in a row` : ''}`), h('div', {}, h('ol', { class: 'log' }, Array.from({ length: top }, (_, i) => top - i).map(n => h('li', {}, h('b', {}, n), h('button', { onclick: () => { S.cur = n; ui.banner = null; reset(); ui.tab = nextTab(n); save(); render(true); } }, NAME[gameOf(n)]), h('small', {}, `${me()} ${cell(R(S.me, n))}`, h('br'), `${friend()} ${cell(R(1 - S.me, n))}`))))));
   }
   const tel = s => { let q = String(s).replace(/\D/g, ''); if (/^0\d{10}$/.test(q)) q = '9' + q; if (q.startsWith('00')) q = q.slice(2); return q.slice(0, 15); };
   function setView() {
     return h('details', { class: 'panel', id: 'set' }, h('summary', {}, 'Settings and help'), h('div', {},
       steps(), demo ? null : h('label', { for: 'tel' }, h('span', {}, `${friend()}’s WhatsApp number `, h('small', {}, '(if you like: it opens the right chat, and it stays on this phone)')), h('input', { type: 'tel', id: 'tel', autocomplete: 'off', placeholder: '+90 5…', value: S.tel ? '+' + S.tel : '', onchange: e => { S.tel = tel(e.target.value); save(); render(); } })),
       h('div', { class: 'row' }, h('button', { class: 'btn small line', onclick: () => { S.snd = !S.snd; save(); tock(700); render(); } }, S.snd ? 'Turn the sounds off' : 'Turn the sounds on'), demo ? null : wa('Send the invitation again', invite(), null, 'line small')),
+      demo ? null : h('div', { class: 'part' }, h('p', {}, `You are ${me()} on this phone.`), h('button', { class: 'btn small line', id: 'swap', onclick: () => swap() }, `No, I am ${friend()}`)),
       ui.sure ? h('div', { class: 'part' }, h('p', {}, 'All rounds and points on this phone will be deleted.'), h('div', { class: 'row' }, h('button', { class: 'btn small red', onclick: () => { const s = S.snd; S = fresh(); S.snd = s; if (demo) Object.assign(S, { pair: 'd' + String(Date.now()).slice(-5), me: demo.side, names: demo.names }); save(); reset(); ui.banner = null; ui.tab = 'say'; if (demo) parent.postMessage({ vpp: 1, reset: S.pair, from: S.me }, '*'); render(true); } }, 'Delete and start again'), h('button', { class: 'btn small line', onclick: () => { ui.sure = false; render(); } }, 'Keep them'))) : h('button', { class: 'link', onclick: () => { ui.sure = true; render(); } }, 'Start a new game')));
   }
   const steps = () => h('ol', { class: 'steps' }, [['Turn your secret card and talk about it in a WhatsApp voice message. One minute is enough.'], [`${friend() === 'your friend' ? 'Your friend' : friend()} listens and taps the answer. The page knows at once if it is right.`], ['Then you swap: your friend talks and you answer. Every right answer gives points to both of you, because you are one team.']].map((t, i) => h('li', {}, h('b', {}, i + 1), h('p', {}, t))));
@@ -992,12 +1028,17 @@ window.VPP_ART = (() => {
       ui.invite = true; save(); tock(880); render(true);
     };
     return [h('div', { class: 'hero' }, h('h1', {}, 'A small speaking game for two friends'), h('p', {}, 'You talk in a voice message. Your friend listens and finds the answer. Ten games, a new card every time.')),
-      h('form', { class: 'panel', onsubmit: go }, h('label', { for: 'n0' }, 'Your name', h('input', { type: 'text', id: 'n0', maxlength: 20, autocomplete: 'given-name', required: true })), h('label', { for: 'n1' }, 'Your friend’s name', h('input', { type: 'text', id: 'n1', maxlength: 20, autocomplete: 'off', required: true })),
+      h('form', { class: 'panel', onsubmit: go }, h('p', { class: 'note' }, 'Did your friend send you a link? Then tap that link and leave this form empty.'), h('label', { for: 'n0' }, 'Your name', h('input', { type: 'text', id: 'n0', maxlength: 20, autocomplete: 'given-name', required: true })), h('label', { for: 'n1' }, 'Your friend’s name', h('input', { type: 'text', id: 'n1', maxlength: 20, autocomplete: 'off', required: true })),
         h('label', { for: 'n2' }, h('span', {}, 'Your friend’s WhatsApp number ', h('small', {}, '(if you like: it opens the right chat, and it stays on this phone)')), h('input', { type: 'tel', id: 'n2', autocomplete: 'off', placeholder: '+90 5…' })), h('button', { class: 'btn red wide', type: 'submit' }, 'Start')),
       h('section', { class: 'panel' }, h('h3', {}, 'How it works'), steps())];
   }
   const inviteView = () => [h('div', { class: 'hero' }, h('h1', {}, `Invite ${friend()}`), h('p', {}, `The link opens the game on ${friend()}’s phone with your names in it. Nobody needs an account.`)),
     h('section', { class: 'panel' }, wa(`Send ${friend()} the link`, invite(), () => { ui.invited = true; }), h('button', { class: ui.invited ? 'btn red wide' : 'btn line wide', onclick: () => { ui.invite = false; render(true); } }, ui.invited ? 'Start round 1' : 'Later, show me round 1'))];
+  const whoView = () => {
+    const l = ui.who, plain = l.names[0] && l.names[1] && l.names[0] !== l.names[1];
+    return [h('div', { class: 'hero' }, h('h1', {}, 'Who is playing on this phone?'), h('p', {}, 'Tap your own name. Then the right card opens.')),
+      h('section', { class: 'panel', id: 'who' }, [1 - l.from, l.from].map(k => h('button', { class: 'btn wide', onclick: () => { tock(720); sit(l, k); } }, plain ? `I am ${l.names[k]}` : k === l.from ? 'I sent this link' : 'My friend sent me this link')))];
+  };
   const otherView = () => { const l = ui.other; return [h('section', { class: 'panel' }, h('h2', {}, 'This link belongs to another game'), h('p', {}, `It is a game between ${l.names[0]} and ${l.names[1]}. On this phone you play with ${friend()}, and you have ${points()} points.`), h('button', { class: 'btn wide', onclick: () => { ui.other = null; render(); } }, `Stay with ${friend()}`), h('button', { class: 'btn line wide', onclick: () => { ui.other = null; const s = S.snd; S = fresh(); S.snd = s; takeLink(l); } }, 'Open the other game and delete this one'))]; };
 
   /* ---------- alone with Pip ---------- */
@@ -1017,16 +1058,30 @@ window.VPP_ART = (() => {
   /* ---------- draw ---------- */
   function render(top) {
     const y = scrollY, id = document.activeElement && document.activeElement.id, open = [...document.querySelectorAll('details[open]')].map(e => e.id), pos = document.activeElement && document.activeElement.selectionStart;
-    const start = !S.pair, main = start ? startView() : ui.other ? otherView() : ui.invite ? inviteView() : ui.solo ? soloView() : gameView();
+    const start = !S.pair, main = ui.who ? whoView() : start ? startView() : ui.other ? otherView() : ui.invite ? inviteView() : ui.solo ? soloView() : gameView();
     app.replaceChildren(h('div', { class: 'wrap' }, h('header', { class: 'top' }, h('div', { class: 'brand' }, ic('brand'), 'Voice Ping-Pong'), start ? null : h('div', { class: 'score' }, h('b', {}, points()), 'points')),
-      ui.banner && !ui.solo ? h('div', { class: 'banner', role: 'status' }, h('b', {}, ui.banner.t), h('span', {}, ui.banner.s), ui.banner.play ? h('button', { class: 'btn small', style: 'background:var(--bg);color:var(--ink);justify-self:start', onclick: () => talk(ui.banner.play) }, ic('play'), 'Play the voice message') : null) : null, main));
+      ui.banner && !ui.solo && !ui.who ? h('div', { class: 'banner', role: 'status' }, h('b', {}, ui.banner.t), h('span', {}, ui.banner.s), ui.banner.swap ? h('button', { class: 'btn small', style: 'background:var(--bg);color:var(--ink);justify-self:start', onclick: () => swap(ui.banner.swap) }, `No, I am ${friend()}`) : null, ui.banner.play ? h('button', { class: 'btn small', style: 'background:var(--bg);color:var(--ink);justify-self:start', onclick: () => talk(ui.banner.play) }, ic('play'), 'Play the voice message') : null) : null, main));
     open.forEach(k => { const e = document.getElementById(k); if (e) e.open = true; });
     if (top) { scrollTo(0, 0); if (!ui.keep) document.querySelectorAll('canvas.balls').forEach(c => c.remove()); ui.keep = false; } else scrollTo(0, y);
     if (id && !top) { const e = document.getElementById(id); if (e) { e.focus({ preventScroll: true }); if (pos != null && e.setSelectionRange) try { e.setSelectionRange(pos, pos); } catch (q) { /* not a text field */ } } }
     ui.ball = '';
   }
-  function fromAddress() { const l = readLink(location.hash); if (location.hash.length > 1) history.replaceState(null, '', location.pathname + location.search); if (l) takeLink(l); return !!l; }
-  addEventListener('hashchange', () => { if (location.hash.length > 1) fromAddress(); });
+  function dropHash() { if (location.hash.length > 1) history.replaceState(null, '', location.pathname + location.search); }
+  function fromAddress() {
+    const some = location.hash.length > 1, l = readLink(location.hash);
+    if (l) takeLink(l); else if (some) ui.banner = { t: 'This link is not complete.', s: 'Tap it again in WhatsApp, or ask your friend to send it again.' };
+    if (!ui.who) dropHash(); /* while the question is open, a reload still needs the link */
+    return !!l;
+  }
+  addEventListener('hashchange', () => { if (location.hash.length > 1 && !fromAddress()) render(true); });
+  /* Every link opens a tab of its own. A tab that comes back to the front takes over what another tab has saved. */
+  function sync() {
+    let t = null; try { t = localStorage.getItem(STORE); } catch (e) { return; }
+    if (!t || t === seen || !load()) return;
+    const l = ui.who; reset(); Object.assign(ui, { banner: null, who: null, other: null, solo: null, invite: false, tab: nextTab(S.cur) });
+    if (l) { dropHash(); takeLink(l); } else render(true);
+  }
+  addEventListener('storage', e => { if (e.key === STORE) sync(); }); addEventListener('pageshow', sync); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
   addEventListener('message', e => {
     if (!demo || e.source !== parent || !e.data || !e.data.vpp) return;
     if ('theme' in e.data) { if (e.data.theme) document.documentElement.dataset.theme = e.data.theme; else delete document.documentElement.dataset.theme; return; }
@@ -1036,7 +1091,7 @@ window.VPP_ART = (() => {
   });
   if (canTalk) speechSynthesis.getVoices();
   window.VPP = { deal, state: () => S, readLink, linkFor, gameOf, facts, norm };
-  if (!fromAddress()) render();
+  if (!fromAddress()) { ui.tab = nextTab(S.cur); render(); }
 })();
 </script>
 </body>
