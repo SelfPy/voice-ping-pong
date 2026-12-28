@@ -662,22 +662,28 @@ window.VPP_ART = (() => {
   function sit(l, side) { /* the person has said who they are */
     ui.who = null; dropHash();
     if (S.pair !== l.pair) S = Object.assign(fresh(), { snd: S.snd, pair: l.pair, me: side, names: l.names });
-    else if (S.me !== side) return swap(l);
-    if (side !== l.from) return takeLink(l);
+    else if (S.me !== side) rename();
+    if (side !== l.from) return takeLink(l, true);
     learn(l); S.cur = l.n; reset(); ui.tab = nextTab(l.n);
     ui.banner = l.kind === 'i' ? { t: `Hello ${me()}!`, s: `This link is for ${friend()}. You can already turn your card and start.` } : { t: `Hello ${me()}!`, s: 'Your rounds are here again.' };
     save(); render(true);
   }
-  function swap(l) { /* the phone had the wrong name. Under a wrong name no link of the friend ever opened, so the marks made there do not count */
+  function rename() { /* the phone had the wrong name. Under a wrong name no link of the friend ever opened, so the marks made there do not count */
     if (!Object.values(S.res[1 - S.me]).some(x => x.s || x.d)) { S.res = [{}, {}]; S.vars = {}; }
     S.me = 1 - S.me; S.tel = ''; reset(); ui.banner = null; ui.tab = nextTab(S.cur); save();
-    if (l) takeLink(l); else render(true);
   }
-  function takeLink(l) {
+  const swap = l => { rename(); if (l) takeLink(l, true); else render(true); };
+  const played = () => S.res.some(r => Object.values(r).some(x => x.s || x.d));
+  function takeLink(l, sure) { /* sure: the person has just said who they are */
     if (!S.pair) { ui.who = l; return render(true); }
     if (S.pair !== l.pair) { ui.other = l; return render(true); }
+    if (l.kind === 'i' && !sure) { /* the invitation stays pinned in the chat, so it is the door to the game for both friends */
+      if (!played()) { ui.who = l; return render(true); }
+      merge(0, l.res[0]); merge(1, l.res[1]); reset(); ui.tab = nextTab(S.cur); save();
+      ui.banner = { t: `Welcome back, ${me()}!`, s: `You are in round ${S.cur}.`, swap: true }; return render(true);
+    }
     if (l.from === S.me) {
-      const mine = l.kind === 'i' || (l.kind === 's' ? peek(S.me, l.n).s : peek(S.me, l.n).d); /* a phone knows the turns it has sent */
+      const mine = l.kind === 's' ? peek(S.me, l.n).s : peek(S.me, l.n).d; /* a phone knows the turns it has sent */
       if (!mine) { ui.who = l; return render(true); }
       ui.banner = { t: `This link is for ${friend()}.`, s: `You are ${me()} on this phone. Your link opens on ${friend()}’s phone.`, swap: l }; return render(true);
     }
@@ -1060,7 +1066,7 @@ window.VPP_ART = (() => {
     const y = scrollY, id = document.activeElement && document.activeElement.id, open = [...document.querySelectorAll('details[open]')].map(e => e.id), pos = document.activeElement && document.activeElement.selectionStart;
     const start = !S.pair, main = ui.who ? whoView() : start ? startView() : ui.other ? otherView() : ui.invite ? inviteView() : ui.solo ? soloView() : gameView();
     app.replaceChildren(h('div', { class: 'wrap' }, h('header', { class: 'top' }, h('div', { class: 'brand' }, ic('brand'), 'Voice Ping-Pong'), start ? null : h('div', { class: 'score' }, h('b', {}, points()), 'points')),
-      ui.banner && !ui.solo && !ui.who ? h('div', { class: 'banner', role: 'status' }, h('b', {}, ui.banner.t), h('span', {}, ui.banner.s), ui.banner.swap ? h('button', { class: 'btn small', style: 'background:var(--bg);color:var(--ink);justify-self:start', onclick: () => swap(ui.banner.swap) }, `No, I am ${friend()}`) : null, ui.banner.play ? h('button', { class: 'btn small', style: 'background:var(--bg);color:var(--ink);justify-self:start', onclick: () => talk(ui.banner.play) }, ic('play'), 'Play the voice message') : null) : null, main));
+      ui.banner && !ui.solo && !ui.who ? h('div', { class: 'banner', role: 'status' }, h('b', {}, ui.banner.t), h('span', {}, ui.banner.s), ui.banner.swap ? h('button', { class: 'btn small', style: 'background:var(--bg);color:var(--ink);justify-self:start', onclick: () => swap(ui.banner.swap === true ? null : ui.banner.swap) }, `No, I am ${friend()}`) : null, ui.banner.play ? h('button', { class: 'btn small', style: 'background:var(--bg);color:var(--ink);justify-self:start', onclick: () => talk(ui.banner.play) }, ic('play'), 'Play the voice message') : null) : null, main));
     open.forEach(k => { const e = document.getElementById(k); if (e) e.open = true; });
     if (top) { scrollTo(0, 0); if (!ui.keep) document.querySelectorAll('canvas.balls').forEach(c => c.remove()); ui.keep = false; } else scrollTo(0, y);
     if (id && !top) { const e = document.getElementById(id); if (e) { e.focus({ preventScroll: true }); if (pos != null && e.setSelectionRange) try { e.setSelectionRange(pos, pos); } catch (q) { /* not a text field */ } } }
