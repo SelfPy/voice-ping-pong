@@ -647,7 +647,7 @@ window.VPP_ART = (() => {
   const linkFor = (kind, n) => HOME + '#' + enc([1, S.pair, S.me, S.names[0], S.names[1], n, kind, packVars(kind, n), pack(0), pack(1)]);
   function readLink(hash) {
     const a = dec(hash);
-    if (!Array.isArray(a) || a[0] !== 1 || !/^[a-z0-9]{6}$/.test(a[1]) || ![0, 1].includes(a[2]) || !Number.isInteger(a[5]) || a[5] < 1 || a[5] > 999 || !['i', 's', 'g'].includes(a[6]) || !/^[-s0-2a-c]{0,999}$/.test(a[8]) || !/^[-s0-2a-c]{0,999}$/.test(a[9]) || !/^[\d._]*$/.test(a[7])) return null;
+    if (!Array.isArray(a) || a[0] !== 1 || !/^[a-z0-9]{6}$/.test(a[1]) || ![0, 1].includes(a[2]) || !Number.isInteger(a[5]) || a[5] < 1 || a[5] > 999 || !['i', 's', 'g', 'm', 'n'].includes(a[6]) || !/^[-s0-2a-c]{0,999}$/.test(a[8]) || !/^[-s0-2a-c]{0,999}$/.test(a[9]) || !/^[\d._]*$/.test(a[7])) return null;
     return { pair: a[1], from: a[2], names: [clean(a[3]), clean(a[4])], n: a[5], kind: a[6], vars: a[7], res: [a[8], a[9]] };
   }
   function learn(l) { /* everything the link knows: the results of both, and which rounds play another game */
@@ -658,6 +658,8 @@ window.VPP_ART = (() => {
     if (l.kind === 's') R(l.from, l.n).v = v[l.n] || 0;
     merge(0, l.res[0]); merge(1, l.res[1]);
   }
+  /* A link without a recording leaves the friend with nothing to listen to (29.12.2026). m.h: I have looked, and my voice message is under the link. m.a: the friend has asked for it again. An answer proves that it is there. */
+  const there = n => { const m = peek(S.me, n); return !m.s || !!m.h && !m.a || !!peek(1 - S.me, n).d; };
   const nextTab = n => { const m = peek(S.me, n); return (m.d || peek(1 - S.me, n).s) && !m.r ? 'hear' : 'say'; };
   function sit(l, side) { /* the person has said who they are */
     ui.who = null; dropHash();
@@ -683,7 +685,7 @@ window.VPP_ART = (() => {
       ui.banner = { t: `Welcome back, ${me()}!`, s: `You are in round ${S.cur}.`, swap: true }; return render(true);
     }
     if (l.from === S.me) {
-      const mine = l.kind === 's' ? peek(S.me, l.n).s : peek(S.me, l.n).d; /* a phone knows the turns it has sent */
+      const mine = l.kind === 's' ? peek(S.me, l.n).s : 'mn'.includes(l.kind) ? peek(1 - S.me, l.n).s : peek(S.me, l.n).d; /* a phone knows the turns it has sent */
       if (!mine) { ui.who = l; return render(true); }
       ui.banner = { t: `This link is for ${friend()}.`, s: `You are ${me()} on this phone. Your link opens on ${friend()}’s phone.`, swap: l }; return render(true);
     }
@@ -691,7 +693,11 @@ window.VPP_ART = (() => {
     learn(l); S.cur = l.n; reset();
     const m = R(S.me, l.n), f = R(l.from, l.n);
     if (l.kind === 's') f.s = 1;
-    if (l.kind === 's') { ui.tab = 'hear'; ui.banner = m.d ? null : { quiet: true, t: `${friend()} has spoken.`, s: 'Play the voice message in WhatsApp, then answer here.' }; }
+    if (l.kind === 's') { ui.tab = 'hear'; ui.banner = m.d ? null : { quiet: true, t: `${friend()} has spoken.`, s: 'The voice message is next to the link in WhatsApp. Play it, then answer here.' }; }
+    if (l.kind === 'm' || l.kind === 'n') { /* my card again, already turned, with the way to record it once more */
+      if (f.d) { ui.tab = nextTab(l.n); ui.banner = { t: `${friend()} has answered in the meantime.`, s: `${NAME[gameOf(l.n)]}, round ${l.n}.` }; }
+      else { ui.tab = 'say'; ui.open = true; m.s = m.a = 1; ui.banner = l.kind === 'm' ? { quiet: true, t: `${friend()} can’t find your voice message.`, s: 'Here is your card again. Send the link once more and record right under it.' } : { quiet: true, t: `${friend()} can’t understand your voice message.`, s: 'Here is your card again. Go to a quiet place, hold the phone close to your mouth and record it once more.' }; }
+    }
     if (l.kind === 'g') { ui.tab = m.d ? 'say' : m.s ? 'hear' : 'say'; ui.banner = { t: f.p ? `${friend()} got it! +${f.p} for your team.` : `${friend()} didn’t find it this time.`, s: `${NAME[gameOf(l.n)]}, round ${l.n}.` }; if (f.p && !had) { ui.keep = true; bounce(); tune(true); } }
     if (l.kind === 'i') { ui.banner = { t: `Hello ${me()}!`, s: `${friend()} wants to play. Turn your card and start.` }; }
     save(); render(true);
@@ -922,16 +928,19 @@ window.VPP_ART = (() => {
 
   function sayView(n) {
     const d = deal(n, S.me), m = R(S.me, n), f = friend(), can = !m.s && !m.d && !R(1 - S.me, n).s && !R(1 - S.me, n).d && (S.vars[n] || 0) < 3;
-    const text = `🏓 Round ${n}: ${NAME[d.id]}\n${d.id === 'goal' ? 'Let’s play the scene here. When we are done, guess my plan:' : 'Listen to my voice message, then answer here:'}\n${linkFor('s', n)}`;
+    const text = `🏓 Round ${n}: ${NAME[d.id]}\n${d.id === 'goal' ? 'Let’s play the scene here. When we are done, guess my plan:' : 'My voice message comes right below. Listen first, then answer here:'}\n${linkFor('s', n)}`, fine = there(n);
+    const verb = d.id === 'goal' ? 'start the scene' : d.id === 'room' ? 'describe the room' : d.id === 'face' ? 'describe the person' : d.id === 'map' ? 'explain the way' : 'speak';
     return h('section', { class: 'bubble say', role: 'tabpanel' },
       h('div', { class: 'head' }, h('p', { class: 'kick' }, `Round ${n}, your secret card`), h('h2', {}, NAME[d.id]), h('p', {}, RULE[d.id](d, f))),
       ui.open ? h('div', { class: 'secret turn' }, secret(d)) : h('button', { class: 'cover', id: 'cover', onclick: () => { ui.open = true; tock(560); render(); } }, h('b', {}, 'Turn your card'), h('span', {}, `Don’t show it to ${f}`)),
       ui.open && d.twist ? h('p', { class: 'twist' }, h('b', {}, 'Extra: '), d.twist) : null,
       ui.open ? h('div', { class: 'part' }, h('h3', {}, 'Try to use these'), h('div', { class: 'chips' }, d.phrases.map(p => h('button', { class: 'chip', 'data-phrase': p, title: 'Hear it', onclick: () => talk(p) }, p))), canTalk ? h('p', { class: 'note' }, 'Tap one to hear it.') : null) : null,
       ui.open ? pipView(d) : null,
-      ui.open ? h('div', { class: 'part' }, h('h3', {}, m.s ? 'Sent' : `Ready? Send it to ${f}`),
-        wa(m.s ? 'Send the link again' : 'Open WhatsApp', text, () => { pipStop(true); const first = !m.s; m.v = cardVar(n, S.me); m.s = 1; ui.banner = null; mark(); if (first) { ui.ball = 'fly'; tock(880); } }),
-        h('p', { class: 'note' }, demo ? `Here the message arrives on ${f}’s phone.` : `WhatsApp opens with the link. Send it, then hold the microphone in the chat and record your voice message.`), m.s ? stepOn(n) : null) : null,
+      ui.open || !fine ? h('div', { class: 'part', id: 'send' }, h('h3', {}, !m.s ? 'Ready? Two steps in WhatsApp' : fine ? 'Sent' : m.a ? 'Once more, two steps in WhatsApp' : 'Is your voice message under the link?'),
+        fine && m.s ? null : numbered(m.s && !m.a ? [`Look in the chat with ${f}. Your voice message must be right under the link.`, 'Play it once. Can you hear every word?'] : [demo ? `Send the link. Here it arrives on ${f}’s phone.` : 'Send the link. It is already in the message box.', `Stay in the chat. Hold the microphone and ${verb}, right under the link.`]),
+        fine || m.a ? null : h('button', { class: 'btn wide', id: 'there', onclick: () => { m.h = 1; ui.banner = null; save(); tock(880); render(); } }, 'Yes, it is there'),
+        wa(!m.s ? 'Open WhatsApp' : fine || m.a ? 'Send the link again' : 'No, send it again', text, () => { pipStop(true); const first = !m.s; m.v = cardVar(n, S.me); m.s = 1; m.h = m.a = 0; ui.banner = null; mark(); if (first) { ui.ball = 'fly'; tock(880); } }),
+        fine && m.s ? null : h('p', { class: 'note' }, 'A quiet place, the phone close to your mouth, one minute at most.'), m.s && fine ? stepOn(n) : null) : null,
       can ? h('button', { class: 'link', onclick: () => { S.vars[n] = (S.vars[n] || 0) + 1; save(); reset(); render(); } }, 'Play a different game in this round') : null);
   }
 
@@ -974,9 +983,11 @@ window.VPP_ART = (() => {
     const act = pick => { const over = judge(d, x, pick); if (over) { ui.banner = null; mark(); ui.ball = 'fly'; if (x.p) { tune(true); bounce(); } else tune(false); } else { tune(false); ui.shake = true; } save(); render(); };
     const msg = () => `🏓 Round ${n}: ${NAME[d.id]}\n${x.p ? '✅' : '🙈'} ${(x.k || 'done').replace(/^./, c => c.toUpperCase())}${x.p ? `, +${x.p} for us` : ''}. We have ${points()} points.${ui.fb.length ? '\n' + ui.fb.join(' · ') : ''}${ui.better.trim() ? `\n✏️ I would say: ${ui.better.trim()}` : ''}\n${linkFor('g', n)}`;
     const send = () => wa(x.r ? 'Send the result again' : `Send ${f} the result`, msg(), () => { const first = !x.r; x.r = 1; save(); if (first) { ui.ball = 'fly'; tock(880); } });
+    const again = (kind, label, line) => wa(label, `🏓 Round ${n}: ${NAME[d.id]}\n${line}\n${linkFor(kind, n)}`, null, 'line small');
     const node = h('section', { class: 'bubble hear' + (ui.shake ? ' shake' : ''), role: 'tabpanel' },
       h('div', { class: 'head' }, h('p', { class: 'kick' }, `Round ${n}, ${f}’s card`), h('h2', {}, ASK[d.id](f)), ended ? null : h('p', {}, x.t && x.t.length ? 'Not that one. Listen again and try once more.' : HOW[d.id](d))),
       ended ? outcome(d, x, f, true) : null, board(d, x, act, ended),
+      !ended && R(1 - S.me, n).s ? h('div', { class: 'part', id: 'trouble' }, h('h3', {}, 'Trouble with the voice message?'), h('p', { class: 'note' }, `Tap one, and ${f} gets a message with the card to record it again.`), h('div', { class: 'row' }, again('m', 'I can’t find it', 'I can’t find your voice message. Please tap this link and record it again:'), again('n', 'I can’t understand it', 'I can’t understand your voice message, there is too much noise. Please tap this link and record it again in a quiet place:'))) : null,
       ended ? h('div', { class: 'part' }, h('h3', {}, `A word for ${f}`), h('div', { class: 'chips' }, FB.map(t => h('button', { class: 'chip', 'aria-pressed': String(ui.fb.includes(t)), onclick: () => { ui.fb = ui.fb.includes(t) ? ui.fb.filter(q => q !== t) : [...ui.fb, t].slice(-2); render(); } }, t))),
         h('label', { for: 'better' }, h('span', {}, 'One sentence, said better ', h('small', {}, '(if you like)')), h('input', { type: 'text', id: 'better', maxlength: 160, placeholder: 'You said …, I would say …', value: ui.better, oninput: e => { ui.better = e.target.value; const a = document.querySelector('.sendbox'); if (a) a.replaceChildren(send()); } })), h('div', { class: 'sendbox' }, send()), x.r ? stepOn(n) : null) : null);
     ui.shake = false; return node;
@@ -993,13 +1004,14 @@ window.VPP_ART = (() => {
     const m = R(S.me, n), o = R(1 - S.me, n), f = friend();
     if (m.d && !m.r) return [0, `Your answer is in. Send ${f} the result.`];
     if (!m.s) return [0, m.d ? 'Now it’s your turn. Turn your card and speak.' : o.s ? `${f} has spoken. Listen and answer, or speak first.` : 'Your serve! Turn your card and speak.'];
+    if (!there(n) && ui.tab === 'say') return [0, m.a ? `${f} needs your voice message once more.` : 'Look in the chat: is your voice message right under the link?'];
     if (!m.d) return o.s ? [0, `${f} has spoken. Listen and answer.`] : [1, `Now it’s ${f}’s turn to speak. Tap the link that comes with the voice message.`];
-    if (!o.d) return [1, `${f} has to answer now. You can already start the next round.`];
+    if (!o.d) return there(n) ? [1, `${f} has to answer now. You can already start the next round.`] : [0, `${f} needs your voice message under the link. Look at “You speak”.`];
     return [.5, `Round ${n} is complete: ${m.p + o.p} of 4 points.`];
   }
   function gameView() {
     const n = S.cur, m = R(S.me, n), o = R(1 - S.me, n), [side, say] = call(n), f = friend(), k = streak();
-    const word = x => [x.s ? h('i', {}, 'spoke') : 'not spoken yet', h('br'), x.d ? h('i', {}, `answered, +${x.p}`) : 'no answer yet'];
+    const word = x => [x.s ? h('i', {}, x === m && !there(n) ? 'sent the link' : 'spoke') : 'not spoken yet', h('br'), x.d ? h('i', {}, `answered, +${x.p}`) : 'no answer yet'];
     const tab = (id, label, icon) => h('button', { class: `tab ${id}`, role: 'tab', id: 'tab-' + id, 'aria-selected': String(ui.tab === id), onclick: () => { ui.tab = id; tock(520); render(); } }, ic(icon), label);
     return [
       h('div', { class: 'table', 'aria-hidden': 'true' }, h('div', { class: 'half me' }, h('b', {}, me()), h('span', {}, word(m))), h('div', { class: 'half fr' }, h('b', {}, f), h('span', {}, word(o))), h('div', { class: `ball${side === 1 ? ' far' : side ? ' mid' : ''}${ui.ball ? ' fly' : ''}` })),
@@ -1024,7 +1036,8 @@ window.VPP_ART = (() => {
       demo ? null : h('div', { class: 'part' }, h('p', {}, `You are ${me()} on this phone.`), h('button', { class: 'btn small line', id: 'swap', onclick: () => swap() }, `No, I am ${friend()}`)),
       ui.sure ? h('div', { class: 'part' }, h('p', {}, 'All rounds and points on this phone will be deleted.'), h('div', { class: 'row' }, h('button', { class: 'btn small red', onclick: () => { const s = S.snd; S = fresh(); S.snd = s; if (demo) Object.assign(S, { pair: 'd' + String(Date.now()).slice(-5), me: demo.side, names: demo.names }); save(); reset(); ui.banner = null; ui.tab = 'say'; if (demo) parent.postMessage({ vpp: 1, reset: S.pair, from: S.me }, '*'); render(true); } }, 'Delete and start again'), h('button', { class: 'btn small line', onclick: () => { ui.sure = false; render(); } }, 'Keep them'))) : h('button', { class: 'link', onclick: () => { ui.sure = true; render(); } }, 'Start a new game')));
   }
-  const steps = () => h('ol', { class: 'steps' }, [['Turn your secret card and talk about it in a WhatsApp voice message. One minute is enough.'], [`${friend() === 'your friend' ? 'Your friend' : friend()} listens and taps the answer. The page knows at once if it is right.`], ['Then you swap: your friend talks and you answer. Every right answer gives points to both of you, because you are one team.']].map((t, i) => h('li', {}, h('b', {}, i + 1), h('p', {}, t))));
+  const numbered = l => h('ol', { class: 'steps' }, l.map((t, i) => h('li', {}, h('b', {}, i + 1), h('p', {}, t))));
+  const steps = () => numbered(['Turn your secret card. Send the link in WhatsApp and record a voice message about your card right under it. One minute is enough.', `${friend() === 'your friend' ? 'Your friend' : friend()} listens and taps the answer. The page knows at once if it is right.`, 'Then you swap: your friend talks and you answer. Every right answer gives points to both of you, because you are one team.']);
   const invite = () => `🏓 Let’s play Voice Ping-Pong! One small speaking game a day, with our voice messages. Open this on your phone:\n${linkFor('i', 1)}`;
 
   function startView() {
